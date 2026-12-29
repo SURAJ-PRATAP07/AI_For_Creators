@@ -1,0 +1,347 @@
+"""Offline training, comparison, calibration, and persistence for Influencer Intel.
+
+Follows strict leakage-prevention rules from `PROJECT_GUIDE.md`:
+- Chronological train / val / test split only (no random K-fold shuffling).
+- Preprocessing pipelines (`SimpleImputer`, `OneHotEncoder`) fit ONLY on train.
+- Candidate models (`XGBoost`, `LightGBM`, `RandomForest`) compared on validation set.
+- Split-conformal 80% prediction intervals calibrated ONLY on validation residuals.
+- Strictly unseen chronological test set evaluated once at the end.
+- Baseline A (creator recent average) and optional Baseline B (LLM) compared fairly.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+from xgboost import XGBRegressor
+
+from ml.calibration import (
+    apply_conformal_interval,
+    evaluate_interval_coverage,
+    fit_split_conformal_quantiles,
+)
+from ml.evaluation import (
+    compute_regression_metrics,
+    evaluate_llm_baseline,
+    predict_recent_average_baseline,
+)
+from ml.feature_engineering import (
+    CATEGORICAL_FEATURE_COLUMNS,
+    FEATURE_COLUMNS,
+    NUMERIC_FEATURE_COLUMNS,
+    split_chronological,
+)
+from utils.config import MODELS_DIR, ensure_project_dirs
+from utils.validation import validate_no_forbidden_features
+
+
+def _build_preprocessor() -> ColumnTransformer:
+    """Create scikit-learn preprocessing transformer (fit strictly on train)."""
+    numeric_pipe = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="median")),
+        ]
+    )
+    categorical_pipe = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ]
+    )
+    return ColumnTransformer(
+        transformers=[
+            ("num", numeric_pipe, NUMERIC_FEATURE_COLUMNS),
+            ("cat", categorical_pipe, CATEGORICAL_FEATURE_COLUMNS),
+        ],
+        remainder="drop",
+    )
+
+
+def _candidate_estimators(random_state: int = 42) -> dict[str, Any]:
+    """Return candidate tree regressors trained on `log1p(target)`."""
+    estimators: dict[str, Any] = {
+        "xgboost": XGBRegressor(
+            n_estimators=350,
+            max_depth=5,
+            learning_rate=0.05,
+            subsample=0.85,
+            colsample_bytree=0.85,
+            reg_alpha=0.1,
+            reg_lambda=1.5,
+            random_state=random_state,
+            n_jobs=-1,
+            verbosity=0,
+        ),
+        "random_forest": RandomForestRegressor(
+            n_estimators=300,
+            max_depth=12,
+            min_samples_leaf=3,
+            random_state=random_state,
+            n_jobs=-1,
+        ),
+    }
+
+    try:
+        from lightgbm import LGBMRegressor  # type: ignore
+
+        estimators["lightgbm"] = LGBMRegressor(
+            n_estimators=350,
+            num_leaves=31,
+            learning_rate=0.05,
+            subsample=0.85,
+            colsample_bytree=0.85,
+            reg_alpha=0.1,
+            reg_lambda=1.0,
+            random_state=random_state,
+            n_jobs=-1,
+            verbose=-1,
+        )
+    except ImportError:
+        pass
+
+    return estimators
+
+
+def _extract_top_feature_importances(pipeline: Pipeline, top_n: int = 12) -> list[dict[str, float]]:
+    """Extract readable feature importances from a fitted sklearn Pipeline."""
+    pre = pipeline.named_steps["preprocessor"]
+    model = pipeline.named_steps["model"]
+    if not hasattr(model, "feature_importances_"):
+        return []
+    raw_names = list(pre.get_feature_names_out())
+    importances = np.asarray(model.feature_importances_, dtype=float)
+    total = float(importances.sum()) or 1.0
+    pairs = [
+        {"feature": name.replace("num__", "").replace("cat__", ""), "importance": round(float(val / total), 4)}
+        for name, val in zip(raw_names, importances)
+    ]
+    pairs.sort(key=lambda item: item["importance"], reverse=True)
+    return pairs[:top_n]
+
+
+def _train_and_select_for_target(
+    target_kind: str,
+    target_col: str,
+    train_df: pd.DataFrame,
+    val_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    run_llm_baseline: bool = False,
+) -> dict[str, Any]:
+    """Train all candidates for one target, pick best on validation, calibrate, and test."""
+    X_train = train_df[FEATURE_COLUMNS]
+    X_val = val_df[FEATURE_COLUMNS]
+    X_test = test_df[FEATURE_COLUMNS]
+
+    y_train = np.maximum(train_df[target_col].to_numpy(dtype=float), 0.0)
+    y_val = np.maximum(val_df[target_col].to_numpy(dtype=float), 0.0)
+    y_test = np.maximum(test_df[target_col].to_numpy(dtype=float), 0.0)
+
+    y_train_log = np.log1p(y_train)
+    y_val_log = np.log1p(y_val)
+
+    train_median = float(np.median(y_train))
+
+    val_candidates: dict[str, dict[str, Any]] = {}
+    fitted_pipes: dict[str, Pipeline] = {}
+
+    for name, estimator in _candidate_estimators().items():
+        pipe = Pipeline(
+            steps=[
+                ("preprocessor", _build_preprocessor()),
+                ("model", estimator),
+            ]
+        )
+        pipe.fit(X_train, y_train_log)
+        val_pred_log = np.clip(pipe.predict(X_val), 0.0, 20.0)
+        val_pred = np.expm1(val_pred_log)
+        val_metrics = compute_regression_metrics(y_val, val_pred)
+        val_candidates[name] = val_metrics
+        fitted_pipes[name] = pipe
+
+    # Select winning model strictly on chronological VALIDATION RMSE in log1p space
+    # (robust to single viral outliers while aligned with original-scale ranking).
+    best_name = min(val_candidates, key=lambda k: val_candidates[k]["rmse_log1p"])
+    best_pipe = fitted_pipes[best_name]
+
+    # Calibrate 80% split-conformal intervals strictly on VALIDATION residuals.
+    val_pred_log_best = best_pipe.predict(X_val)
+    calibration = fit_split_conformal_quantiles(y_val_log, val_pred_log_best, nominal_coverage=0.80)
+
+    # Also compute test metrics for all candidates for transparent reporting.
+    test_model_comparison: dict[str, dict[str, float]] = {}
+    for name, pipe in fitted_pipes.items():
+        tp_log = np.clip(pipe.predict(X_test), 0.0, 20.0)
+        test_model_comparison[name] = compute_regression_metrics(y_test, np.expm1(tp_log))
+
+    # Final unseen chronological TEST evaluation for selected model + interval calibration.
+    test_pred_log = best_pipe.predict(X_test)
+    t_pt, t_lo, t_hi = apply_conformal_interval(test_pred_log, calibration)
+    test_metrics = compute_regression_metrics(y_test, t_pt)
+    interval_eval = evaluate_interval_coverage(y_test, t_lo, t_hi, nominal_coverage=0.80)
+
+    # Baseline A: creator's recent historical average (strictly pre-publication).
+    base_avg_val = predict_recent_average_baseline(val_df, target_kind, train_median)
+    base_avg_test = predict_recent_average_baseline(test_df, target_kind, train_median)
+    baseline_avg_metrics = {
+        "val": compute_regression_metrics(y_val, base_avg_val),
+        "test": compute_regression_metrics(y_test, base_avg_test),
+    }
+
+    # Improvement over Baseline A on test set.
+    mae_improvement_pct = (
+        (baseline_avg_metrics["test"]["mae"] - test_metrics["mae"])
+        / max(baseline_avg_metrics["test"]["mae"], 1e-9)
+        * 100.0
+    )
+    rmse_log_improvement_pct = (
+        (baseline_avg_metrics["test"]["rmse_log1p"] - test_metrics["rmse_log1p"])
+        / max(baseline_avg_metrics["test"]["rmse_log1p"], 1e-9)
+        * 100.0
+    )
+
+    llm_baseline: dict[str, Any] | None = None
+    if target_kind == "views" and run_llm_baseline:
+        llm_baseline = evaluate_llm_baseline(test_df, y_test, max_samples=25)
+    elif target_kind == "views":
+        llm_baseline = {
+            "status": "skipped",
+            "reason": "Run with --run-llm-baseline (and LLM API key in `.env`) to execute Baseline B.",
+            "n_samples": 0,
+        }
+
+    # Sample test predictions CSV rows for inspection & UI plots.
+    sample_preds = pd.DataFrame(
+        {
+            "creator_id": test_df["creator_id"].values,
+            "post_date": pd.to_datetime(test_df["post_date"], utc=True).astype(str).values,
+            "content_category": test_df["content_category"].values,
+            "actual": np.round(y_test, 1),
+            "predicted": np.round(t_pt, 1),
+            "low_80": np.round(t_lo, 1),
+            "high_80": np.round(t_hi, 1),
+            "baseline_recent_avg": np.round(base_avg_test, 1),
+        }
+    )
+
+    return {
+        "best_model_name": best_name,
+        "best_pipeline": best_pipe,
+        "calibration": calibration,
+        "val_candidates": val_candidates,
+        "test_candidates": test_model_comparison,
+        "test_metrics": test_metrics,
+        "interval_coverage": interval_eval,
+        "baseline_recent_average": baseline_avg_metrics,
+        "improvement_vs_recent_avg_pct": {
+            "test_mae_pct": round(float(mae_improvement_pct), 2),
+            "test_rmse_log1p_pct": round(float(rmse_log_improvement_pct), 2),
+        },
+        "baseline_llm": llm_baseline,
+        "top_features": _extract_top_feature_importances(best_pipe, top_n=12),
+        "test_predictions_df": sample_preds,
+    }
+
+
+def train_influencer_intel(
+    features_df: pd.DataFrame,
+    models_dir: Path = MODELS_DIR,
+    run_llm_baseline: bool = False,
+) -> dict[str, Any]:
+    """Train, select, calibrate, evaluate, and save both views & engagement models."""
+    validate_no_forbidden_features(FEATURE_COLUMNS)
+    ensure_project_dirs()
+    models_dir.mkdir(parents=True, exist_ok=True)
+
+    train_df, val_df, test_df, split_info = split_chronological(features_df, require_prior_post=True)
+
+    views_res = _train_and_select_for_target(
+        target_kind="views",
+        target_col="target_views",
+        train_df=train_df,
+        val_df=val_df,
+        test_df=test_df,
+        run_llm_baseline=run_llm_baseline,
+    )
+    eng_res = _train_and_select_for_target(
+        target_kind="engagement",
+        target_col="target_engagement",
+        train_df=train_df,
+        val_df=val_df,
+        test_df=test_df,
+        run_llm_baseline=False,
+    )
+
+    model_version = datetime.now(timezone.utc).strftime("intel-%Y%m%d-%H%M")
+    joblib.dump(views_res["best_pipeline"], models_dir / "views_model.joblib")
+    joblib.dump(eng_res["best_pipeline"], models_dir / "engagement_model.joblib")
+
+    views_res["test_predictions_df"].to_csv(models_dir / "test_predictions_views.csv", index=False)
+    eng_res["test_predictions_df"].to_csv(models_dir / "test_predictions_engagement.csv", index=False)
+
+    metadata = {
+        "model_version": model_version,
+        "trained_at_utc": datetime.now(timezone.utc).isoformat(),
+        "feature_columns": FEATURE_COLUMNS,
+        "numeric_features": NUMERIC_FEATURE_COLUMNS,
+        "categorical_features": CATEGORICAL_FEATURE_COLUMNS,
+        "selected_models": {
+            "views": views_res["best_model_name"],
+            "engagement": eng_res["best_model_name"],
+        },
+        "target_transform": "log1p / expm1",
+        "split_info": split_info,
+        "calibration": {
+            "views": views_res["calibration"],
+            "engagement": eng_res["calibration"],
+        },
+    }
+    (models_dir / "model_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+
+    evaluation_report = {
+        "model_version": model_version,
+        "trained_at_utc": metadata["trained_at_utc"],
+        "split_info": split_info,
+        "views": {
+            "selected_model": views_res["best_model_name"],
+            "val_candidates": views_res["val_candidates"],
+            "test_candidates": views_res["test_candidates"],
+            "test_metrics": views_res["test_metrics"],
+            "interval_coverage": views_res["interval_coverage"],
+            "baseline_recent_average": views_res["baseline_recent_average"],
+            "improvement_vs_recent_avg_pct": views_res["improvement_vs_recent_avg_pct"],
+            "baseline_llm": views_res["baseline_llm"],
+            "top_features": views_res["top_features"],
+        },
+        "engagement": {
+            "selected_model": eng_res["best_model_name"],
+            "val_candidates": eng_res["val_candidates"],
+            "test_candidates": eng_res["test_candidates"],
+            "test_metrics": eng_res["test_metrics"],
+            "interval_coverage": eng_res["interval_coverage"],
+            "baseline_recent_average": eng_res["baseline_recent_average"],
+            "improvement_vs_recent_avg_pct": eng_res["improvement_vs_recent_avg_pct"],
+            "top_features": eng_res["top_features"],
+        },
+        "limitations": [
+            "`follower_count` is a collection-time subscriber snapshot rather than historical per-post count.",
+            "Public YouTube Data API v3 omits shares, so engagement = likes + comments.",
+            "Extreme viral outliers can inflate original-scale RMSE even when log-scale ranking improves.",
+            "Model predictions reflect organic historical uploads; paid/sponsored integrations may differ.",
+        ],
+    }
+    (models_dir / "evaluation_report.json").write_text(
+        json.dumps(evaluation_report, indent=2), encoding="utf-8"
+    )
+
+    return evaluation_report

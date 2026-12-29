@@ -1,0 +1,25 @@
+# Core Data & Science
+pandas>=2.0.0,<3.0.0
+numpy>=1.24.0,<2.0.0
+pyarrow>=14.0.0
+
+# Machine Learning & Forecasting
+scikit-learn>=1.3.0
+xgboost>=2.0.0
+statsmodels>=0.14.0
+
+# Budget Optimisation (MILP)
+pulp>=2.7.0
+
+# App & Visualisation
+streamlit>=1.32.0
+plotly>=5.18.0
+
+# APIs & Environment
+requests>=2.31.0
+python-dotenv>=1.0.0
+google-genai>=1.0.0
+openai>=1.30.0
+
+# Testing
+pytest>=7.4.0

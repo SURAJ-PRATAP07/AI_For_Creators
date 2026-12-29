@@ -1,0 +1,177 @@
+"""Evaluation metrics and baseline comparisons for Phase 2 (Tests 1, 2, and 3).
+
+Supports:
+- Regression metrics on original scale (`MAE`, `RMSE`, `MedAE`, `R2`) + `MAE_log1p`.
+- Baseline A: Creator's recent historical average (`rolling_5_mean_*`, with training
+  global median fallback when a creator has no prior observation).
+- Baseline B: LLM prompt-based prediction baseline (runs only if a real LLM API key
+  is configured; otherwise reports an honest skipped status — never fabricates results).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import mean_absolute_error, mean_squared_error, median_absolute_error, r2_score
+
+from utils.config import get_llm_provider, get_secret
+
+
+def compute_regression_metrics(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+) -> dict[str, float]:
+    """Compute honest regression metrics in both original and log1p scales."""
+    yt = np.maximum(np.asarray(y_true, dtype=float), 0.0)
+    yp = np.maximum(np.asarray(y_pred, dtype=float), 0.0)
+
+    mae = float(mean_absolute_error(yt, yp))
+    rmse = float(np.sqrt(mean_squared_error(yt, yp)))
+    med_ae = float(median_absolute_error(yt, yp))
+    r2 = float(r2_score(yt, yp)) if len(yt) >= 2 and np.std(yt) > 0 else float("nan")
+
+    yt_log = np.log1p(yt)
+    yp_log = np.log1p(yp)
+    mae_log = float(mean_absolute_error(yt_log, yp_log))
+    rmse_log = float(np.sqrt(mean_squared_error(yt_log, yp_log)))
+
+    return {
+        "mae": round(mae, 2),
+        "rmse": round(rmse, 2),
+        "median_ae": round(med_ae, 2),
+        "r2": round(r2, 4) if np.isfinite(r2) else None,
+        "mae_log1p": round(mae_log, 4),
+        "rmse_log1p": round(rmse_log, 4),
+        "n_samples": int(len(yt)),
+    }
+
+
+def predict_recent_average_baseline(
+    df: pd.DataFrame,
+    target_kind: str,
+    train_fallback: float,
+) -> np.ndarray:
+    """Baseline A: predict creator's rolling 5-post historical average (pre-publication)."""
+    col = "rolling_5_mean_views" if target_kind == "views" else "rolling_5_mean_engagement"
+    preds = df[col].fillna(train_fallback).to_numpy(dtype=float)
+    return np.maximum(preds, 0.0)
+
+
+def _extract_first_number(text: str) -> float | None:
+    """Parse a JSON integer/float or fallback number from an LLM prediction reply."""
+    try:
+        data = json.loads(text)
+        if isinstance(data, dict) and "predicted_views" in data:
+            val = float(data["predicted_views"])
+            return val if val >= 0 else None
+    except Exception:
+        pass
+    match = re.search(r"(\d+(?:\.\d+)?)", text.replace(",", ""))
+    if match:
+        val = float(match.group(1))
+        return val if val >= 0 else None
+    return None
+
+
+def evaluate_llm_baseline(
+    test_df: pd.DataFrame,
+    y_test_views: np.ndarray,
+    max_samples: int = 30,
+) -> dict[str, Any]:
+    """Baseline B: prompt a real LLM using only pre-publication info for a subset of test posts.
+
+    Returns an honest status dict (`executed` or `skipped`). Never fakes LLM numbers.
+    """
+    provider = get_llm_provider()
+    api_key = get_secret("GEMINI_API_KEY") if provider == "gemini" else get_secret("OPENAI_API_KEY")
+    if not api_key or api_key.lower().startswith("your_"):
+        return {
+            "status": "skipped",
+            "provider": provider,
+            "reason": (
+                f"No {provider.upper()} API key configured in `.env`. "
+                "Add a real key and re-run `scripts/phase2_train_evaluate.py` to execute Baseline B."
+            ),
+            "n_samples": 0,
+        }
+
+    sample = test_df.head(min(max_samples, len(test_df))).copy()
+    yt_sample = y_test_views[: len(sample)]
+    preds: list[float] = []
+    errors = 0
+
+    for _, row in sample.iterrows():
+        prompt = (
+            "Predict the YouTube post views (single non-negative integer) using ONLY "
+            "this pre-publication information. Respond strictly as JSON: {\"predicted_views\": <number>}.\n"
+            f"- category: {row['content_category']}\n"
+            f"- format: {row['content_format']}\n"
+            f"- subscriber_count_snapshot: {row['follower_count']}\n"
+            f"- prior_post_count: {row['prior_post_count']}\n"
+            f"- lag_1_views: {row['lag_1_views']}\n"
+            f"- rolling_5_mean_views: {row['rolling_5_mean_views']}\n"
+            f"- rolling_5_median_views: {row['rolling_5_median_views']}\n"
+            f"- days_since_prev_post: {row['days_since_prev_post']}\n"
+            f"- caption_length: {row['caption_length']}\n"
+            f"- hashtag_count: {row['hashtag_count']}\n"
+        )
+        try:
+            if provider == "gemini":
+                from google import genai  # type: ignore
+
+                client = genai.Client(api_key=api_key)
+                resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+                raw_text = resp.text or ""
+            else:
+                from openai import OpenAI  # type: ignore
+
+                client = OpenAI(api_key=api_key)
+                resp = client.chat.completions.create(
+                    model="gpt-4o-mini",
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=0,
+                )
+                raw_text = resp.choices[0].message.content or ""
+
+            num = _extract_first_number(raw_text)
+            if num is None:
+                errors += 1
+                preds.append(float("nan"))
+            else:
+                preds.append(num)
+        except Exception as exc:
+            errors += 1
+            preds.append(float("nan"))
+            if errors >= 3 and all(np.isnan(preds)):
+                return {
+                    "status": "failed",
+                    "provider": provider,
+                    "reason": f"LLM baseline calls failed repeatedly: {exc}",
+                    "n_samples": 0,
+                }
+
+    preds_arr = np.asarray(preds, dtype=float)
+    valid_mask = np.isfinite(preds_arr)
+    if valid_mask.sum() < 5:
+        return {
+            "status": "failed",
+            "provider": provider,
+            "reason": f"Too few valid numeric LLM predictions parsed ({int(valid_mask.sum())}).",
+            "n_samples": int(valid_mask.sum()),
+        }
+
+    metrics = compute_regression_metrics(yt_sample[valid_mask], preds_arr[valid_mask])
+    return {
+        "status": "executed",
+        "provider": provider,
+        "parse_failures": errors,
+        "metrics_on_subset": metrics,
+        "subset_note": (
+            f"Evaluated on first {int(valid_mask.sum())} chronological test posts "
+            "using identical pre-publication features."
+        ),
+    }

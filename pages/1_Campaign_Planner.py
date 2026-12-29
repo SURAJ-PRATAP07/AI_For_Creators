@@ -40,7 +40,7 @@ raw_prompt = st.text_area(
     placeholder="Example: Launching a sunscreen brand targeting college students in India, ₹10 lakh budget, max engagement...",
 )
 
-col_parse, _ = st.columns([1.2, 3])
+col_parse, _ = st.columns([1.8, 2.2])
 if col_parse.button("Extract Structured Brief", type="primary", use_container_width=True):
     with st.spinner("Parsing campaign brief..."):
         try:
@@ -59,11 +59,9 @@ if "parsed_brief" in st.session_state:
         for q in pb["clarifications_needed"]:
             st.warning(f"Clarification needed: {q}")
 
-    c1, c2, c3 = st.columns(3)
+    c1, c2 = st.columns(2)
     with c1:
         product = st.text_input("Product", value=pb.get("product", ""))
-        audience = st.text_input("Target Audience", value=pb.get("target_audience", ""))
-    with c2:
         budget_inr = st.number_input(
             "Total Budget (INR)",
             min_value=50_000,
@@ -71,16 +69,17 @@ if "parsed_brief" in st.session_state:
             value=int(pb.get("budget_inr", 1_000_000)),
             step=50_000,
         )
-        objective = st.selectbox(
-            "Primary Objective",
-            options=["engagement", "views"],
-            index=0 if pb.get("objective") == "engagement" else 1,
-        )
-    with c3:
         risk_tolerance = st.selectbox(
             "Risk Tolerance",
             options=["low", "medium", "high"],
             index=["low", "medium", "high"].index(pb.get("risk_tolerance", "medium")),
+        )
+    with c2:
+        audience = st.text_input("Target Audience", value=pb.get("target_audience", ""))
+        objective = st.selectbox(
+            "Primary Objective",
+            options=["engagement", "views"],
+            index=0 if pb.get("objective") == "engagement" else 1,
         )
         preferred_categories = st.multiselect(
             "Preferred Categories",

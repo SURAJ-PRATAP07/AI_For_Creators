@@ -17,10 +17,10 @@ from optimisation.budget_optimizer import optimise_campaign_budget
 from optimisation.constraints import OptimisationConfig
 from utils.config import (
     EDA_SUMMARY_JSON,
-    FEATURES_PARQUET,
+    FEATURES_CSV,
     MODELS_DIR,
     SIMULATED_PRICES_CSV,
-    UNIFIED_POSTS_PARQUET,
+    UNIFIED_POSTS_CSV,
 )
 
 
@@ -53,9 +53,15 @@ def format_compact(value: float | int) -> str:
 
 
 def load_data_bundle() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Load processed anonymised dataset, leakage-free features, and simulated prices."""
-    unified_df = pd.read_parquet(UNIFIED_POSTS_PARQUET)
-    features_df = pd.read_parquet(FEATURES_PARQUET)
+    """Load processed anonymised dataset, leakage-free features, and simulated prices.
+
+    Reads CSV files for broad runtime compatibility (avoids pyarrow engine issues
+    across differing Python versions on hosted environments).
+    """
+    unified_df = pd.read_csv(UNIFIED_POSTS_CSV)
+    unified_df["post_date"] = pd.to_datetime(unified_df["post_date"], utc=True)
+    features_df = pd.read_csv(FEATURES_CSV)
+    features_df["post_date"] = pd.to_datetime(features_df["post_date"], utc=True)
     prices_df = pd.read_csv(SIMULATED_PRICES_CSV)
     return unified_df, features_df, prices_df
 
@@ -170,9 +176,38 @@ def apply_app_theme() -> None:
         }
         div[data-testid="stMetric"] {
             background: #F8FAFC;
-            border: 1px solid #E2E8F0;
+            border: 1px solid #CBD5E1;
             border-radius: 10px;
-            padding: 0.75rem 0.95rem;
+            padding: 0.8rem 1rem;
+        }
+        div[data-testid="stMetric"] [data-testid="stMetricLabel"],
+        div[data-testid="stMetric"] [data-testid="stMetricLabel"] * {
+            color: #334155 !important;
+            font-weight: 600 !important;
+            font-size: 0.85rem !important;
+            white-space: normal !important;
+        }
+        div[data-testid="stMetric"] [data-testid="stMetricValue"],
+        div[data-testid="stMetric"] [data-testid="stMetricValue"] * {
+            color: #0F172A !important;
+            font-weight: 700 !important;
+            font-size: 1.65rem !important;
+        }
+        div[data-testid="stMetric"] [data-testid="stMetricDelta"],
+        div[data-testid="stMetric"] [data-testid="stMetricDelta"] * {
+            color: #0F766E !important;
+            font-weight: 600 !important;
+            white-space: normal !important;
+        }
+        /* Keep primary buttons teal with crisp white labels */
+        button[kind="primary"] {
+            background-color: #0D9488 !important;
+            border-color: #0D9488 !important;
+            color: #FFFFFF !important;
+        }
+        button[kind="primary"]:hover {
+            background-color: #0F766E !important;
+            border-color: #0F766E !important;
         }
         </style>
         """,

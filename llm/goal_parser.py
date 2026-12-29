@@ -92,11 +92,30 @@ def _rule_parse(raw_prompt: str, note: str = "") -> CampaignBrief:
     if ("sunscreen" in low or "serum" in low or "moistur" in low) and "skincare" not in cats:
         cats.append("skincare")
 
+    # Extract concise product & audience phrases even without an LLM key.
+    product = "Brand Campaign"
+    prod_m = re.search(
+        r"(?:launching|promoting|promote|for|marketing)\s+(?:a|an|our)?\s*([a-zA-Z0-9\s\-]{3,35}?)(?:\s+(?:targeting|for|aimed|in|with|budget)\b|[.,]|$)",
+        raw_prompt,
+        flags=re.IGNORECASE,
+    )
+    if prod_m:
+        product = prod_m.group(1).strip().title()
+
+    audience = "General target audience"
+    aud_m = re.search(
+        r"(?:targeting|aimed at|audience is|for)\s+([a-zA-Z0-9\s\-–]{3,45}?)(?:\.|,|our\s+total|our\s+budget|budget\b|$)",
+        raw_prompt,
+        flags=re.IGNORECASE,
+    )
+    if aud_m:
+        audience = aud_m.group(1).strip()
+
     return CampaignBrief(
         brief_id=f"brief-{uuid4().hex[:8]}",
         raw_prompt=raw_prompt.strip(),
-        product="Brand Campaign",
-        target_audience="General target audience",
+        product=product,
+        target_audience=audience,
         budget_inr=float(budget),
         objective=objective,
         preferred_categories=sorted(set(cats)),

@@ -29,14 +29,14 @@ st.subheader("Dataset & Chronological Split Summary")
 val_rep = eda["validation_report"]
 si = ev["split_info"]
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Total Real Posts", f"{val_rep['row_count']:,}", f"{val_rep['creator_count']} creators (anonymised)")
-c2.metric("Train Set (oldest 70%)", si["train_rows"], si["train_range"][:10] + " → " + si["train_range"].split(" -> ")[1][:10])
-c3.metric("Validation Set (15%)", si["val_rows"], si["val_range"][:10] + " → " + si["val_range"].split(" -> ")[1][:10])
-c4.metric("Unseen Test Set (15%)", si["test_rows"], si["test_range"][:10] + " → " + si["test_range"].split(" -> ")[1][:10])
+c1.metric("Total Posts", f"{val_rep['row_count']:,}", f"{val_rep['creator_count']} creators")
+c2.metric("Train (70%)", si["train_rows"], si["train_range"][:10] + " → " + si["train_range"].split(" -> ")[1][:10])
+c3.metric("Validation (15%)", si["val_rows"], si["val_range"][:10] + " → " + si["val_range"].split(" -> ")[1][:10])
+c4.metric("Test (15%)", si["test_rows"], si["test_range"][:10] + " → " + si["test_range"].split(" -> ")[1][:10])
 
 st.divider()
 tab_t12, tab_t3, tab_t4, tab_lim = st.tabs(
-    ["Tests 1 & 2 · Temporal & Baselines", "Test 3 · 80% Interval Calibration", "Test 4 · Allocation Backtest", "Limitations & Methodology"]
+    ["Temporal & Baselines", "80% Calibration", "Allocation Backtest", "Limitations"]
 )
 
 with tab_t12:

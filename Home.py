@@ -48,22 +48,22 @@ c1, c2, c3, c4 = st.columns(4)
 with c1:
     rows = eda.get("validation_report", {}).get("row_count", 0)
     creators = eda.get("validation_report", {}).get("creator_count", 0)
-    st.metric("Real Historical Posts", f"{rows:,}", f"{creators} anonymised creators")
+    st.metric("Historical Posts", f"{rows:,}", f"{creators} creators")
 with c2:
     cov = ev.get("views", {}).get("interval_coverage", {}).get("empirical_coverage")
-    st.metric("80% Interval Coverage (Views)", f"{cov * 100:.1f}%" if cov is not None else "N/A", "Chronological unseen test")
+    st.metric("80% PI Coverage", f"{cov * 100:.1f}%" if cov is not None else "N/A", "Views · unseen test")
 with c3:
     llm_b = ev.get("views", {}).get("baseline_llm", {})
     if llm_b.get("status") == "executed":
         ml_mae = llm_b["trained_model_metrics_same_subset"]["mae"]
         gem_mae = llm_b["metrics_on_subset"]["mae"]
         gain = (gem_mae - ml_mae) / gem_mae * 100.0
-        st.metric("ML vs. Gemini Baseline MAE", f"+{gain:.1f}%", "Better on identical test subset")
+        st.metric("ML vs. Gemini", f"+{gain:.1f}%", "Lower MAE")
     else:
-        st.metric("ML vs. Gemini Baseline", "Pending Key", "Add key in .env / Secrets")
+        st.metric("ML vs. Gemini", "Pending Key", "Add key in Secrets")
 with c4:
     lift = bt.get("comparison", {}).get("realised_engagement_per_lakh_lift_pct")
-    st.metric("Backtest Lift vs. Most-Followed", f"+{lift:.1f}%" if lift is not None else "N/A", "Engagement / ₹1L (unseen test)")
+    st.metric("Backtest Lift", f"+{lift:.1f}%" if lift is not None else "N/A", "Eng / ₹1L vs. top-followed")
 
 st.divider()
 

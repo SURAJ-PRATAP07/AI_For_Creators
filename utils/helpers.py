@@ -52,11 +52,26 @@ def format_compact(value: float | int) -> str:
     return f"{val:,.0f}"
 
 
+def _get_cache_decorators():
+    """Return Streamlit cache decorators inside a Streamlit runtime, else no-op decorators."""
+    try:
+        import streamlit as st  # type: ignore
+
+        return st.cache_data(show_spinner=False), st.cache_resource(show_spinner=False)
+    except Exception:
+        noop = lambda fn: fn  # noqa: E731
+        return noop, noop
+
+
+_cache_data, _cache_resource = _get_cache_decorators()
+
+
+@_cache_data
 def load_data_bundle() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Load processed anonymised dataset, leakage-free features, and simulated prices.
 
-    Reads CSV files for broad runtime compatibility (avoids pyarrow engine issues
-    across differing Python versions on hosted environments).
+    Uses CSV for Python-version safety and module-level `@st.cache_data` so
+    datasets are read only once per Streamlit server process.
     """
     unified_df = pd.read_csv(UNIFIED_POSTS_CSV)
     unified_df["post_date"] = pd.to_datetime(unified_df["post_date"], utc=True)
@@ -66,8 +81,29 @@ def load_data_bundle() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return unified_df, features_df, prices_df
 
 
+@_cache_resource
+def _get_cached_intel_agent() -> InfluencerIntelAgent:
+    """Load the ~19 MB trained ML models once per Streamlit server process."""
+    return InfluencerIntelAgent()
+
+
+@_cache_data
+def _get_cached_trends(row_count: int, max_date_str: str) -> dict[str, Any]:
+    """Compute Trend Scout category time-series once per immutable dataset snapshot."""
+    unified_df, _, _ = load_data_bundle()
+    return TrendScoutAgent().analyze(unified_df)
+
+
+@_cache_data
+def _get_cached_intel_predictions(row_count: int, model_version: str) -> dict[str, Any]:
+    """Run batch ML inference for all 58 creators once per model version & dataset."""
+    _, features_df, _ = load_data_bundle()
+    return _get_cached_intel_agent().predict_creators(features_df)
+
+
+@_cache_data
 def load_evaluation_artifacts() -> dict[str, Any]:
-    """Load saved Phase 1–4 JSON evaluation reports for Screen 5."""
+    """Load saved Phase 1–4 JSON evaluation reports for Screen 5 (cached once)."""
     out: dict[str, Any] = {}
     for key, path in (
         ("eda", EDA_SUMMARY_JSON),
@@ -93,11 +129,18 @@ def run_full_campaign_pipeline(
     min_distinct_creators: int = 3,
 ) -> dict[str, Any]:
     """Execute Trend Scout + Influencer Intel + Campaign Auditor + Conflict Resolver + MILP Optimiser."""
+    using_default_bundle = unified_df is None and features_df is None and prices_df is None
     if unified_df is None or features_df is None or prices_df is None:
         unified_df, features_df, prices_df = load_data_bundle()
 
-    trends = TrendScoutAgent().analyze(unified_df)
-    intel_preds = InfluencerIntelAgent().predict_creators(features_df)
+    if using_default_bundle:
+        max_dt = str(pd.to_datetime(unified_df["post_date"], utc=True).max())
+        trends = _get_cached_trends(len(unified_df), max_dt)
+        model_ver = _get_cached_intel_agent().model_version
+        intel_preds = _get_cached_intel_predictions(len(features_df), model_ver)
+    else:
+        trends = TrendScoutAgent().analyze(unified_df)
+        intel_preds = _get_cached_intel_agent().predict_creators(features_df)
     audits = CampaignAuditorAgent().audit(
         unified_df,
         brief_text=f"{brief.product} {brief.target_audience} {brief.raw_prompt}",

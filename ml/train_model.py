@@ -213,6 +213,14 @@ def _train_and_select_for_target(
     llm_baseline: dict[str, Any] | None = None
     if target_kind == "views" and run_llm_baseline:
         llm_baseline = evaluate_llm_baseline(test_df, y_test, max_samples=25)
+        if llm_baseline.get("status") == "executed" and llm_baseline.get("valid_indices"):
+            idxs = np.asarray(llm_baseline.pop("valid_indices"), dtype=int)
+            llm_baseline["trained_model_metrics_same_subset"] = compute_regression_metrics(
+                y_test[idxs], t_pt[idxs]
+            )
+            llm_baseline["recent_avg_metrics_same_subset"] = compute_regression_metrics(
+                y_test[idxs], base_avg_test[idxs]
+            )
     elif target_kind == "views":
         llm_baseline = {
             "status": "skipped",

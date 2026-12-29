@@ -73,6 +73,11 @@ def get_llm_provider() -> str:
     return (get_secret("LLM_PROVIDER", "gemini") or "gemini").lower()
 
 
+def get_gemini_model() -> str:
+    """Return configured Gemini model name (verified working default for new keys)."""
+    return get_secret("GEMINI_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
+
+
 # ---------------------------------------------------------------------------
 # Unified Dataset Schema (Source of Truth — matches PROJECT_GUIDE.md)
 # ---------------------------------------------------------------------------

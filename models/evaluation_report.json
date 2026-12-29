@@ -1,6 +1,6 @@
 {
-  "model_version": "intel-20261229-0517",
-  "trained_at_utc": "2026-12-29T05:17:31.219350+00:00",
+  "model_version": "intel-20261229-0532",
+  "trained_at_utc": "2026-12-29T05:32:14.818881+00:00",
   "split_info": {
     "train_range": "2022-12-17T17:11:23+00:00 -> 2026-12-01T13:30:39+00:00",
     "val_range": "2026-12-01T13:32:53+00:00 -> 2026-12-15T08:32:53+00:00",
@@ -84,8 +84,8 @@
       "calibration_error": 0.008933002481389507,
       "pct_below_lower": 0.09429280397022333,
       "pct_above_upper": 0.0967741935483871,
-      "mean_interval_width": 913752.0494841908,
-      "median_interval_width": 157230.20903694694,
+      "mean_interval_width": 913752.0494841926,
+      "median_interval_width": 157230.20903694778,
       "n_observations": 403
     },
     "baseline_recent_average": {
@@ -113,9 +113,38 @@
       "test_rmse_log1p_pct": 7.19
     },
     "baseline_llm": {
-      "status": "skipped",
-      "reason": "Run with --run-llm-baseline (and LLM API key in `.env`) to execute Baseline B.",
-      "n_samples": 0
+      "status": "executed",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "parse_failures": 0,
+      "metrics_on_subset": {
+        "mae": 134213.52,
+        "rmse": 208109.76,
+        "median_ae": 38103.0,
+        "r2": 0.3868,
+        "mae_log1p": 0.8229,
+        "rmse_log1p": 1.0509,
+        "n_samples": 25
+      },
+      "subset_note": "Evaluated on 25 chronological test posts using gemini-3.5-flash-lite with identical pre-publication features.",
+      "trained_model_metrics_same_subset": {
+        "mae": 108397.99,
+        "rmse": 179238.04,
+        "median_ae": 23266.13,
+        "r2": 0.5452,
+        "mae_log1p": 0.6953,
+        "rmse_log1p": 0.9438,
+        "n_samples": 25
+      },
+      "recent_avg_metrics_same_subset": {
+        "mae": 138544.67,
+        "rmse": 233697.38,
+        "median_ae": 35395.6,
+        "r2": 0.2268,
+        "mae_log1p": 0.744,
+        "rmse_log1p": 1.1029,
+        "n_samples": 25
+      }
     },
     "top_features": [
       {
@@ -243,8 +272,8 @@
       "calibration_error": 0.03126550868486344,
       "pct_below_lower": 0.08188585607940446,
       "pct_above_upper": 0.08684863523573201,
-      "mean_interval_width": 16618.543194578102,
-      "median_interval_width": 2319.2280491750344,
+      "mean_interval_width": 16618.543194578142,
+      "median_interval_width": 2319.22804917504,
       "n_observations": 403
     },
     "baseline_recent_average": {

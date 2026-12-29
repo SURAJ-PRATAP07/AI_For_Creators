@@ -1,0 +1,140 @@
+{
+  "test_window": "2026-12-15T09:34:03+00:00 -> 2026-12-29T04:33:32+00:00",
+  "active_creators_with_test_posts": 43,
+  "budget_inr": 1000000.0,
+  "price_source": "SIMULATED (computed strictly from pre-test posts)",
+  "objective": "engagement",
+  "spend_it_right": {
+    "creator_count": 7,
+    "creators": [
+      "CR_021",
+      "CR_057",
+      "CR_037",
+      "CR_003",
+      "CR_044",
+      "CR_030",
+      "CR_056"
+    ],
+    "total_spend_inr": 995000,
+    "budget_utilisation_pct": 99.5,
+    "realised_views_sum_of_avg_post": 4670159.7,
+    "realised_engagement_sum_of_avg_post": 96254.5,
+    "realised_views_per_lakh_inr": 469362.8,
+    "realised_engagement_per_lakh_inr": 9673.8,
+    "predicted_views": 9540362.1,
+    "predicted_engagement": 230939.6
+  },
+  "most_followed_baseline": {
+    "creator_count": 4,
+    "creators": [
+      "CR_058",
+      "CR_025",
+      "CR_020",
+      "CR_017"
+    ],
+    "total_spend_inr": 1000000,
+    "budget_utilisation_pct": 100.0,
+    "realised_views_sum_of_avg_post": 734901.0,
+    "realised_engagement_sum_of_avg_post": 16120.5,
+    "realised_views_per_lakh_inr": 73490.1,
+    "realised_engagement_per_lakh_inr": 1612.0,
+    "predicted_views": null,
+    "predicted_engagement": null
+  },
+  "comparison": {
+    "realised_engagement_lift_pct": 497.09,
+    "realised_engagement_per_lakh_lift_pct": 500.11,
+    "realised_views_lift_pct": 535.48
+  },
+  "creator_level_breakdown": {
+    "spend_it_right": [
+      {
+        "creator_id": "CR_021",
+        "fee_inr": 350000,
+        "pred_eng": 197760.1,
+        "realised_avg_eng": 48947.0,
+        "realised_avg_views": 2770730.0,
+        "test_posts": 1
+      },
+      {
+        "creator_id": "CR_057",
+        "fee_inr": 350000,
+        "pred_eng": 27270.4,
+        "realised_avg_eng": 28985.2,
+        "realised_avg_views": 1077059.5,
+        "test_posts": 4
+      },
+      {
+        "creator_id": "CR_037",
+        "fee_inr": 160000,
+        "pred_eng": 3859.9,
+        "realised_avg_eng": 14808.4,
+        "realised_avg_views": 416222.5,
+        "test_posts": 8
+      },
+      {
+        "creator_id": "CR_003",
+        "fee_inr": 40000,
+        "pred_eng": 698.6,
+        "realised_avg_eng": 792.0,
+        "realised_avg_views": 187057.0,
+        "test_posts": 1
+      },
+      {
+        "creator_id": "CR_044",
+        "fee_inr": 40000,
+        "pred_eng": 586.6,
+        "realised_avg_eng": 2233.4,
+        "realised_avg_views": 200123.9,
+        "test_posts": 11
+      },
+      {
+        "creator_id": "CR_030",
+        "fee_inr": 30000,
+        "pred_eng": 298.4,
+        "realised_avg_eng": 217.5,
+        "realised_avg_views": 12020.0,
+        "test_posts": 2
+      },
+      {
+        "creator_id": "CR_056",
+        "fee_inr": 25000,
+        "pred_eng": 465.6,
+        "realised_avg_eng": 271.0,
+        "realised_avg_views": 6946.8,
+        "test_posts": 4
+      }
+    ],
+    "most_followed_baseline": [
+      {
+        "creator_id": "CR_058",
+        "fee_inr": 350000,
+        "realised_avg_eng": 12985.9,
+        "realised_avg_views": 571151.4,
+        "test_posts": 21
+      },
+      {
+        "creator_id": "CR_025",
+        "fee_inr": 350000,
+        "realised_avg_eng": 2570.6,
+        "realised_avg_views": 133688.1,
+        "test_posts": 14
+      },
+      {
+        "creator_id": "CR_020",
+        "fee_inr": 280000,
+        "realised_avg_eng": 404.1,
+        "realised_avg_views": 24947.4,
+        "test_posts": 9
+      },
+      {
+        "creator_id": "CR_017",
+        "fee_inr": 20000,
+        "realised_avg_eng": 159.9,
+        "realised_avg_views": 5114.1,
+        "test_posts": 13
+      }
+    ]
+  },
+  "note": "Each selected creator receives 1 sponsored slot, evaluated against their actual mean post performance across the unseen chronological test window. All prices are explicitly SIMULATED from pre-test history only."
+}

@@ -1,6 +1,6 @@
 # Influencer Intel — Model Methodology & Evaluation Report
 
-**Model Version:** `intel-20261229-0517`  
+**Model Version:** `intel-20261229-0532`  
 **Trained On:** 2,739 real public YouTube posts across 58 anonymised creators (`CR_001`–`CR_058`).  
 **Sources:** YouTube Data API v3 (`docs/data_sources.md`).
 
@@ -51,7 +51,15 @@ Every lagged/rolling statistic uses `.shift(1)` inside each creator group (and `
 | **Engagement** | `RMSE` (eng.) | 13,744.45 | 11,759.97 | -16.88% |
 | **Engagement** | `R²` | -0.1610 | — | — |
 
-- **Baseline B (LLM Views Predictor):** `skipped` — no `GEMINI_API_KEY` or `OPENAI_API_KEY` configured yet in `.env`. Run `python scripts/phase2_train_evaluate.py --run-llm-baseline` once a key is added.
+### Test 2B — Baseline B: Trained ML vs. Gemini (`gemini-3.5-flash-lite`) vs. Recent Avg (`n = 25` identical unseen test posts)
+
+| Predictor (`n = 25`, identical pre-pub info) | MAE (views) | RMSE (views) | Median AE | R² | RMSE `log1p` |
+|----------------------------------------------|-------------|--------------|-----------|----|--------------|
+| **Trained ML (`random_forest`)** | **108,397.99** | **179,238.04** | **23,266.13** | **0.5452** | **0.9438** |
+| Baseline B (`gemini-3.5-flash-lite`, 0 parse fails) | 134,213.52 | 208,109.76 | 38,103.00 | 0.3868 | 1.0509 |
+| Baseline A (Recent 5-Post Average) | 138,544.67 | 233,697.38 | 35,395.60 | 0.2268 | 1.1029 |
+
+*Trained ML outperformed Gemini (`+19.2%` lower MAE, `+13.9%` lower RMSE, `+0.158` higher R², `+10.2%` lower `RMSE log1p`) and Recent Avg (`+21.8%` lower MAE, `+23.3%` lower RMSE, `+0.318` higher R²).*
 
 ### Test 3 — 80% Prediction Interval Calibration (Split-Conformal on Val Residuals)
 
@@ -73,4 +81,4 @@ Every lagged/rolling statistic uses `.shift(1)` inside each creator group (and `
 2. Public YouTube Data API v3 omits `shares`, so engagement equals `likes + comments`.
 3. Heavy-tailed viral uploads (max 56.4M views vs. 35.6k median) penalise original-scale RMSE and engagement `R²`, even when log-scale ranking and MAE improve decisively.
 4. Predictions reflect historical organic posts; paid/sponsored brand integrations may perform differently.
-5. Baseline B (LLM predictor) is pending an LLM API key in `.env`.
+5. Baseline B (LLM predictor) was evaluated on a 25-post chronological test subset due to API call cost/latency; full-set metrics are reported for Trained ML and Baseline A (`n = 403`).

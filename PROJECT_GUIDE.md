@@ -433,22 +433,24 @@ Modules communicate via typed Python `dataclass` objects / validated dictionarie
   - [x] Build Phase 1 runner (`scripts/phase1_build_dataset.py`) and automated leakage tests (`tests/test_phase1_leakage.py` — 5/5 passed)
   - [x] Collect real YouTube data (`2,739` posts, `58` creators, `718 / 10,000` quota units)
   - [x] Build processed CSV/Parquet dataset, simulated prices & verify `eda_summary.json`
-- [x] **PHASE 2 — Machine Learning (Influencer Intel)** *(trained, calibrated & verified; Baseline B LLM pending LLM key)*
+- [x] **PHASE 2 — Machine Learning (Influencer Intel)** *(complete — all 3 ML evaluation tests verified)*
   - [x] Build chronological train/val/test split (`1,876 / 402 / 403`)
   - [x] Train & compare `xgboost`, `lightgbm`, and `random_forest` (`random_forest` won validation `RMSE log1p` on both targets)
   - [x] Compute Baseline A (recent 5-post average): Engagement MAE **+11.98%**, Views `RMSE log1p` **+7.19%**
-  - [ ] Compute Baseline B (LLM predictor — awaiting `GEMINI_API_KEY` or `OPENAI_API_KEY` in `.env`)
+  - [x] Compute Baseline B (`gemini-3.5-flash-lite`, `n=25` identical test subset): Trained ML beat Gemini by **+19.2% MAE**, **+13.9% RMSE**, **+0.158 R²**
   - [x] Calibrate & verify 80% split-conformal intervals (Views **80.9%**, Engagement **83.1%** on unseen test set)
   - [x] Save artifacts & metrics in `models/`; document in `docs/model_methodology.md`; `tests/test_phase2_ml.py` passed (2/2)
-- [ ] **PHASE 3 — Three Agents & Conflict Resolution**
-  - [ ] Implement Trend Scout (`agents/trend_scout.py`)
-  - [ ] Implement Influencer Intel (`agents/influencer_intel.py`)
-  - [ ] Implement Campaign Auditor (`agents/campaign_auditor.py`)
-  - [ ] Implement Conflict Resolution & Scoring Engine (`agents/conflict_resolver.py`)
-- [ ] **PHASE 4 — Budget Optimisation**
-  - [ ] Implement MILP optimiser & constraints (`optimisation/`)
-  - [ ] Verify dynamic re-optimisation across budgets, objectives, and exclusions
-  - [ ] Implement historical allocation backtest vs. most-followed creators
+- [x] **PHASE 3 — Three Agents & Conflict Resolution** *(complete & verified)*
+  - [x] Implement Trend Scout (`agents/trend_scout.py` — Statsmodels damped Holt + `<3d` maturity filter + within-creator same-store median momentum to eliminate channel-mix bias)
+  - [x] Implement Influencer Intel (`agents/influencer_intel.py` — loads saved trained model)
+  - [x] Implement Campaign Auditor (`agents/campaign_auditor.py` — IsolationForest + rules + TF-IDF relevance on creator's **latest 25** posts, neutral non-defamatory wording)
+  - [x] Implement Conflict Resolution & Scoring Engine (`agents/conflict_resolver.py` — log ratio-to-max normalisation, configurable weights, conflict detection, confidence degradation)
+  - [x] Verify via `scripts/phase3_run_agents.py` & `tests/test_phase3_agents.py` (13/13 total pytest tests passed)
+- [x] **PHASE 4 — Budget Optimisation** *(complete, audited & verified)*
+  - [x] Implement MILP optimiser & constraints (`optimisation/constraints.py`, `optimisation/budget_optimizer.py` — PuLP CBC with binary slot expansion, diminishing returns & `0.50/0.50` multi-agent objective modifier)
+  - [x] Verify dynamic re-optimisation across 4 scenarios (`scripts/phase4_run_optimisation.py`): ₹10L→₹6L completely re-solved (`7` posts → `14` posts, new emerging mix), objective switch (`4.87M` → `5.31M` views), low-risk + exclusion
+  - [x] Implement & verify **Test 4: historical allocation backtest** (`scripts/phase4_backtest.py` → `models/backtest_report.json`): ₹9.95L SPEND IT RIGHT (`96,254` realised eng, `9,674 / ₹1L`, `4.67M` views) vs. ₹10L Most-Followed (`16,120` realised eng, `1,612 / ₹1L`, `0.73M` views) = **+497.1% engagement (+500.1% per ₹1L)**, **+535.5% views** (`CR_021` viral outlier caveat documented transparently)
+  - [x] Automated Phase 4 tests (`tests/test_phase4_optimisation.py` — **13/13 total pytest passed**)
 - [ ] **PHASE 5 — LLM & Streamlit Application**
   - [ ] Implement goal parser, grounded explanation engine & co-pilot (`llm/`)
   - [ ] Build SQLite store & config utilities (`utils/`)

@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error, median_absolute_error, r2_score
 
-from utils.config import get_llm_provider, get_secret
+from utils.config import get_gemini_model, get_llm_provider, get_secret
 
 
 def compute_regression_metrics(
@@ -103,6 +103,7 @@ def evaluate_llm_baseline(
     yt_sample = y_test_views[: len(sample)]
     preds: list[float] = []
     errors = 0
+    model_name = get_gemini_model() if provider == "gemini" else "gpt-4o-mini"
 
     for _, row in sample.iterrows():
         prompt = (
@@ -122,16 +123,20 @@ def evaluate_llm_baseline(
         try:
             if provider == "gemini":
                 from google import genai  # type: ignore
+                from google.genai import types  # type: ignore
 
-                client = genai.Client(api_key=api_key)
-                resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+                client = genai.Client(
+                    api_key=api_key,
+                    http_options=types.HttpOptions(timeout=20000),
+                )
+                resp = client.models.generate_content(model=model_name, contents=prompt)
                 raw_text = resp.text or ""
             else:
                 from openai import OpenAI  # type: ignore
 
                 client = OpenAI(api_key=api_key)
                 resp = client.chat.completions.create(
-                    model="gpt-4o-mini",
+                    model=model_name,
                     messages=[{"role": "user", "content": prompt}],
                     temperature=0,
                 )
@@ -150,6 +155,7 @@ def evaluate_llm_baseline(
                 return {
                     "status": "failed",
                     "provider": provider,
+                    "model": model_name,
                     "reason": f"LLM baseline calls failed repeatedly: {exc}",
                     "n_samples": 0,
                 }
@@ -160,6 +166,7 @@ def evaluate_llm_baseline(
         return {
             "status": "failed",
             "provider": provider,
+            "model": model_name,
             "reason": f"Too few valid numeric LLM predictions parsed ({int(valid_mask.sum())}).",
             "n_samples": int(valid_mask.sum()),
         }
@@ -168,10 +175,12 @@ def evaluate_llm_baseline(
     return {
         "status": "executed",
         "provider": provider,
+        "model": model_name,
         "parse_failures": errors,
+        "valid_indices": [int(i) for i in np.where(valid_mask)[0]],
         "metrics_on_subset": metrics,
         "subset_note": (
-            f"Evaluated on first {int(valid_mask.sum())} chronological test posts "
-            "using identical pre-publication features."
+            f"Evaluated on {int(valid_mask.sum())} chronological test posts "
+            f"using {model_name} with identical pre-publication features."
         ),
     }

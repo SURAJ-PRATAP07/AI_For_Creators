@@ -3,44 +3,13 @@
 **EnCode 2027 – Code to Innovate Hackathon** (in association with **Live2.ai**)  
 *Designing an AI-Native Way to Plan Creator Campaigns.*
 
-An AI-native marketing campaign planning co-pilot combining real historical YouTube post data, a trained ML performance predictor with calibrated 80% prediction intervals, trend forecasting, anomaly/relevance auditing, multi-agent conflict resolution, and MILP budget optimisation.
+An AI-native marketing campaign planning co-pilot built on **real YouTube post data**, a **team-trained ML performance predictor** with calibrated 80% intervals, **3 specialist AI agents**, **multi-agent conflict resolution**, **PuLP MILP budget optimisation**, and a **5-screen Streamlit SaaS application** with conversational replanning.
 
-See [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) for the complete architecture, development rules, and live progress checklist.
-
----
-
-## Repository Structure
-
-```text
-AI_For_Creators/
-├── PROJECT_GUIDE.md              # Permanent source of truth & phase checklist
-├── requirements.txt              # Python dependencies
-├── .env.example                  # API key template (copy to .env locally)
-├── scripts/                      # Standalone runnable scripts per phase
-│   ├── phase1_collect_data.py    # Real YouTube Data API v3 collector
-│   ├── phase1_build_dataset.py   # Clean, anonymise, validate & engineer features
-│   └── phase2_train_evaluate.py  # Train, compare, calibrate & save ML models
-├── ml/                           # Reusable ML pipeline modules
-│   ├── preprocessing.py
-│   ├── feature_engineering.py
-│   ├── calibration.py
-│   ├── evaluation.py
-│   ├── train_model.py
-│   └── predict.py
-├── utils/                        # Config, secret loading & validation guards
-│   ├── config.py
-│   └── validation.py
-├── data/processed/               # Anonymised datasets (CR_001–CR_058) + EDA JSON
-├── models/                       # Trained model artifacts & evaluation report
-├── tests/                        # Automated pytest suite (incl. leakage test)
-└── docs/
-    ├── data_sources.md           # Dataset provenance & SIMULATED pricing formula
-    └── model_methodology.md      # Measured Phase 2 metrics & honest limitations
-```
+See [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) for the permanent architecture guide and checklist, [`docs/system_architecture.md`](docs/system_architecture.md) for diagrams, [`docs/data_sources.md`](docs/data_sources.md) for dataset provenance, and [`docs/model_methodology.md`](docs/model_methodology.md) for full ML evaluation results.
 
 ---
 
-## Quick Start for Teammates
+## Quick Start (Local & Teammate Setup)
 
 ```bash
 git clone https://github.com/SURAJ-PRATAP07/AI_For_Creators.git
@@ -55,41 +24,54 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Copy `.env.example` → `.env` and add your own API keys (never commit `.env`):
-- `YOUTUBE_API_KEY` — only needed if re-running `phase1_collect_data.py` (processed anonymised data is already included).
-- `LLM_PROVIDER` (`gemini` or `openai`) + matching API key — needed for Baseline B and Phase 5 LLM features.
+Copy `.env.example` → `.env` and add your keys (never commit `.env`):
+- `YOUTUBE_API_KEY` — optional (only if re-collecting data via `scripts/phase1_collect_data.py`).
+- `LLM_PROVIDER` (`gemini` or `openai`) + `GEMINI_API_KEY` or `OPENAI_API_KEY` — powers natural-language brief parsing, grounded explanations, and conversational Co-Pilot (explicit deterministic fallbacks activate if omitted).
 
-### Run Each Phase Independently
+### Launch the Streamlit App
 
 ```bash
-# Run automated tests (leakage prevention, anonymisation, calibration, inference)
-python -m pytest -v
+streamlit run Home.py
+```
 
-# Phase 1 — Rebuild anonymised dataset & 34 leakage-free features (or re-collect via API)
-# python scripts/phase1_collect_data.py
-python scripts/phase1_build_dataset.py
+### Reproduce Every Phase Independently
 
-# Phase 2 — Train, calibrate & evaluate Influencer Intel ML models
-python scripts/phase2_train_evaluate.py
-# Optional Baseline B (requires LLM API key in .env):
-# python scripts/phase2_train_evaluate.py --run-llm-baseline
+```bash
+python -m pytest -v                        # Full automated test suite (16 tests incl. leakage)
+python scripts/phase1_build_dataset.py     # Phase 1: Anonymised dataset + 34 lagged features
+python scripts/phase2_train_evaluate.py    # Phase 2: Train, calibrate & evaluate Influencer Intel
+python scripts/phase3_run_agents.py        # Phase 3: 3 specialist agents + Conflict Resolver
+python scripts/phase4_run_optimisation.py  # Phase 4: Dynamic MILP scenarios (₹10L, ₹6L, views, low-risk)
+python scripts/phase4_backtest.py          # Test 4: Historical backtest vs. Most-Followed Creators
 ```
 
 ---
 
-## Current Status & Verified Results
+## Verified Hackathon Evaluation Results
 
-- **Phase 0:** Architecture & `PROJECT_GUIDE.md` complete.
-- **Phase 1:** **2,739 real YouTube posts** across **58 anonymised creators** (`CR_001`–`CR_058`), 6 categories, 2 formats (`short` vs `video`), 34 strictly lagged pre-publication features. Zero duplicates/null targets/leakage.
-- **Phase 2 (`intel-20261229-0517`):** Chronological split (`1,876` train / `402` val / `403` unseen test).
-  - **Views:** `RMSE log1p = 1.2425` (**+7.19%** vs recent-avg baseline), `R² = 0.4623`, **80% PI coverage = 80.9%**.
-  - **Engagement:** `MAE = 4,259.63` (**+11.98%** vs recent-avg baseline), `RMSE log1p = 1.1130` (**+10.09%**), **80% PI coverage = 83.1%**.
-  - Simulated sponsorship fees are explicitly labelled `price_source = "SIMULATED"` (`docs/data_sources.md`).
-- **Next:** Phase 3 (Trend Scout, Influencer Intel Agent, Campaign Auditor, Conflict Resolution Engine), Phase 4 (MILP Budget Optimiser & Backtest), Phase 5 (LLM + 5-Screen Streamlit SaaS App).
+- **Dataset:** **2,739 real public YouTube posts**, **58 anonymised creators** (`CR_001`–`CR_058`), 6 categories, Shorts vs. long-form videos, 0 duplicates / 0 leakage.
+- **Test 1 — Chronological Holdout (`n = 403` unseen posts):**
+  - Views: `RMSE log1p = 1.2425` (**+7.19%** vs. Recent Avg), `R² = 0.4623`.
+  - Engagement: `MAE = 4,259.63` (**+11.98%** vs. Recent Avg), `RMSE log1p = 1.1130` (**+10.09%**).
+- **Test 2B — Baseline B vs. Gemini (`gemini-3.5-flash-lite`, `n = 25` identical unseen test posts):**
+  - Trained ML MAE **`108,398`** vs. Gemini **`134,214`** (**+19.2% better**) vs. Recent Avg **`138,545`** (**+21.8% better**).
+- **Test 3 — 80% Prediction Interval Calibration (Split-Conformal on Val Residuals):**
+  - Views: **80.9%** empirical coverage (target 80.0%, err +0.9%).
+  - Engagement: **83.1%** empirical coverage (target 80.0%, err +3.1%).
+- **Test 4 — Historical Allocation Backtest (`₹10L` budget, strictly pre-test planning):**
+  - **SPEND IT RIGHT:** `96,254` realised engagement (**`9,674 / ₹1L`**), `4.67M` views.
+  - **Most-Followed Baseline:** `16,120` realised engagement (**`1,612 / ₹1L`**), `0.73M` views.
+  - **Lift:** **+500.1% engagement / ₹1L**, **+535.5% views**.
+- **Pricing Disclaimer:** All creator sponsorship fees are explicitly labelled **`SIMULATED`** benchmark estimates in INR.
 
 ---
 
-## Security & Privacy Rules
-- Never commit `.env`, `.streamlit/secrets.toml`, or `data/raw/`.
-- All processed creator identities are anonymised (`CR_001`..`CR_058`).
-- Every prediction comes from real data and trained models — never hardcoded metrics.
+## Streamlit Community Cloud Deployment
+1. Push repository to GitHub (`SURAJ-PRATAP07/AI_For_Creators`).
+2. In Streamlit Community Cloud → **New App** → select `SURAJ-PRATAP07/AI_For_Creators`, branch `main`, main file `Home.py`.
+3. Under **Advanced settings → Secrets**, paste:
+   ```toml
+   LLM_PROVIDER = "gemini"
+   GEMINI_API_KEY = "your_key_here"
+   ```
+4. Deploy and smoke-test all 5 screens on the live URL.

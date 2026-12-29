@@ -190,7 +190,9 @@ class TrendScoutAgent:
             forecast_views, forecast_method = _forecast_next_step(weekly["median_views"])
 
             # Combined raw momentum signal: weighted view growth, engagement growth, and ER level.
-            raw_momentum = 0.45 * eng_growth + 0.35 * views_growth + 0.20 * (rec_er * 1000.0)
+            base_views = float(weekly["median_views"].tail(4).median())
+            outlook = views_growth if forecast_views is None else float(np.clip(_safe_pct_change(forecast_views, base_views), -100, 100))
+            raw_momentum = 0.45 * eng_growth + 0.35 * outlook + 0.20 * (rec_er * 1000.0)
 
             weeks_obs = int(len(weekly))
             posts_recent = int(len(recent_df))

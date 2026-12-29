@@ -148,3 +148,17 @@ with st.expander("Excluded Creators Summary & Pricing Disclaimer"):
     if ex.get("top_reasons"):
         st.json(ex["top_reasons"])
     st.caption(plan.get("price_disclaimer", ""))
+
+st.subheader("What would change my mind?")
+pick = st.selectbox("Challenge a pick", [c["creator_id"] for c in selected])
+if pick and st.button("Find the breaking point"):
+    from agents.conflict_resolver import ScoredCreator
+    from optimisation.breaking_points import breaking_point
+    from optimisation.constraints import OptimisationConfig
+    scored = [ScoredCreator(**c) for c in active["scored_creators"]]
+    cfg = OptimisationConfig(budget_inr=plan["budget_inr"], objective=plan["objective"],
+                             risk_tolerance=active["brief"].get("risk_tolerance", "medium"))
+    r = breaking_point(scored, cfg, pick)
+    st.write(f"Removed if its prediction falls by **{r['prediction_drop_pct'] or 'more than 90'}%**, "
+             f"or its fee rises by **{r['fee_rise_pct'] or 'more than 200'}%** (tested in steps).")
+    st.caption("Uses default post and spend limits.")

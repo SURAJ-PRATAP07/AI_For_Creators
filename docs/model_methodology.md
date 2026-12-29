@@ -1,3 +1,5 @@
+> Figures below predate the privacy and maturity fixes. See README for current results.
+
 # Influencer Intel — Model Methodology & Evaluation Report
 
 **Model Version:** `intel-20261229-0532`  

@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error, median_absolute_error, r2_score
 
+from ml.feature_engineering import FEATURE_COLUMNS
 from utils.config import get_gemini_model, get_llm_provider, get_secret
 
 
@@ -99,8 +100,8 @@ def evaluate_llm_baseline(
             "n_samples": 0,
         }
 
-    sample = test_df.head(min(max_samples, len(test_df))).copy()
-    yt_sample = y_test_views[: len(sample)]
+    sample = test_df.sample(min(max_samples, len(test_df)), random_state=42)
+    yt_sample = np.asarray(y_test_views)[test_df.index.get_indexer(sample.index)]
     preds: list[float] = []
     errors = 0
     model_name = get_gemini_model() if provider == "gemini" else "gpt-4o-mini"
@@ -109,16 +110,7 @@ def evaluate_llm_baseline(
         prompt = (
             "Predict the YouTube post views (single non-negative integer) using ONLY "
             "this pre-publication information. Respond strictly as JSON: {\"predicted_views\": <number>}.\n"
-            f"- category: {row['content_category']}\n"
-            f"- format: {row['content_format']}\n"
-            f"- subscriber_count_snapshot: {row['follower_count']}\n"
-            f"- prior_post_count: {row['prior_post_count']}\n"
-            f"- lag_1_views: {row['lag_1_views']}\n"
-            f"- rolling_5_mean_views: {row['rolling_5_mean_views']}\n"
-            f"- rolling_5_median_views: {row['rolling_5_median_views']}\n"
-            f"- days_since_prev_post: {row['days_since_prev_post']}\n"
-            f"- caption_length: {row['caption_length']}\n"
-            f"- hashtag_count: {row['hashtag_count']}\n"
+            + "\n".join(f"- {c}: {row[c]}" for c in FEATURE_COLUMNS)
         )
         try:
             if provider == "gemini":

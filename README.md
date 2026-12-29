@@ -47,24 +47,21 @@ python scripts/phase4_backtest.py          # Test 4: Historical backtest vs. Mos
 
 ---
 
-## Verified Hackathon Evaluation Results
+## Current Results
+Posts at least 30 days old at collection; fees are SIMULATED. Counts are as recorded at collection, not at a fixed post age.
 
-- **Dataset:** **2,739 real public YouTube posts**, **58 anonymised creators** (`CR_001`–`CR_058`), 6 categories, Shorts vs. long-form videos, 0 duplicates / 0 leakage.
-- **Test 1 — Chronological Holdout (`n = 403` unseen posts):**
-  - Views: `RMSE log1p = 1.2425` (**+7.19%** vs. Recent Avg), `R² = 0.4623`.
-  - Engagement: `MAE = 4,259.63` (**+11.98%** vs. Recent Avg), `RMSE log1p = 1.1130` (**+10.09%**).
-- **Test 2B — Baseline B vs. Gemini (`gemini-3.5-flash-lite`, `n = 25` identical unseen test posts):**
-  - Trained ML MAE **`108,398`** vs. Gemini **`134,214`** (**+19.2% better**) vs. Recent Avg **`138,545`** (**+21.8% better**).
-- **Test 3 — 80% Prediction Interval Calibration (Split-Conformal on Val Residuals):**
-  - Views: **80.9%** empirical coverage (target 80.0%, err +0.9%).
-  - Engagement: **83.1%** empirical coverage (target 80.0%, err +3.1%).
-- **Test 4 — Historical Allocation Backtest (`₹10L` budget, strictly pre-test planning):**
-  - **SPEND IT RIGHT:** `96,254` realised engagement (**`9,674 / ₹1L`**), `4.67M` views.
-  - **Most-Followed Baseline:** `16,120` realised engagement (**`1,612 / ₹1L`**), `0.73M` views.
-  - **Lift:** **+500.1% engagement / ₹1L**, **+535.5% views**.
-- **Pricing Disclaimer:** All creator sponsorship fees are explicitly labelled **`SIMULATED`** benchmark estimates in INR.
+80% range coverage: views 80.2%, engagement 79.1%.
 
----
+Realised engagement per ₹1 lakh, 5 picks per strategy (predictor and selection only):
+
+| Cutoff | Model | Recent average | Most followed |
+|---|---|---|---|
+| 2026-10-13 | 36,029 | 35,762 | 35,797 |
+| 2026-10-31 | 22,051 | 20,046 | 21,313 |
+| 2026-11-13 | 28,436 | 28,207 | 25,309 |
+| 2026-11-21 | 33,284 | 29,079 | 27,865 |
+
+The advantage over simple strategies is small and comes from only four windows.
 
 ## Streamlit Community Cloud Deployment
 1. Push repository to GitHub (`SURAJ-PRATAP07/AI_For_Creators`).

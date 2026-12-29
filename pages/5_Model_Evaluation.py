@@ -115,27 +115,10 @@ with tab_t4:
     if not bt:
         st.warning("Run `python scripts/phase4_backtest.py` to generate backtest report.")
     else:
-        sir = bt["spend_it_right"]
-        naive = bt["most_followed_baseline"]
-        cmp = bt["comparison"]
-
-        b1, b2, b3, b4 = st.columns(4)
-        b1.metric("SPEND IT RIGHT Realised Eng.", f"{sir['realised_engagement_sum_of_avg_post']:,.0f}", f"{sir['realised_engagement_per_lakh_inr']:,.0f} / ₹1L")
-        b2.metric("Most-Followed Realised Eng.", f"{naive['realised_engagement_sum_of_avg_post']:,.0f}", f"{naive['realised_engagement_per_lakh_inr']:,.0f} / ₹1L")
-        b3.metric("Engagement Lift (per ₹1L)", f"+{cmp['realised_engagement_per_lakh_lift_pct']:.1f}%", f"Total eng: +{cmp['realised_engagement_lift_pct']:.1f}%")
-        b4.metric("Views Lift", f"+{cmp['realised_views_lift_pct']:.1f}%", f"₹{sir['total_spend_inr']:,} vs ₹{naive['total_spend_inr']:,}")
-
-        comp_df = pd.DataFrame([
-            {"Portfolio": "SPEND IT RIGHT", "Metric": "Realised Engagement", "Value": sir["realised_engagement_sum_of_avg_post"]},
-            {"Portfolio": "Most-Followed Baseline", "Metric": "Realised Engagement", "Value": naive["realised_engagement_sum_of_avg_post"]},
-        ])
-        fig_bt = px.bar(comp_df, x="Portfolio", y="Value", color="Portfolio", text_auto=",.0f", color_discrete_map={"SPEND IT RIGHT": "#0D9488", "Most-Followed Baseline": "#94A3B8"}, title=f"Unseen Test Window ({bt['test_window'][:10]} → {bt['test_window'].split(' -> ')[1][:10]}): Realised Engagement")
-        fig_bt.update_layout(height=360, showlegend=False)
-        st.plotly_chart(fig_bt, use_container_width=True)
-
-        st.markdown("**Creator-Level Breakdown — SPEND IT RIGHT**")
-        st.dataframe(pd.DataFrame(bt["creator_level_breakdown"]["spend_it_right"]), use_container_width=True, hide_index=True)
-        st.caption(f"{bt['note']} Note: `CR_021` is a viral tech outlier with 1 test post, explaining why total predicted engagement exceeded total realised engagement; excluding `CR_021`, the remaining 6 picks still deliver far higher engagement/₹1L than Most-Followed creators.")
+        rows = [{"cutoff": f["cutoff"], "strategy": n, **{k: v for k, v in x.items() if k != "picks"}}
+                for f in bt["folds"] for n, x in f["strategies"].items()]
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.caption(bt["note"])
 
 with tab_lim:
     st.subheader("Documented Limitations & Governance")

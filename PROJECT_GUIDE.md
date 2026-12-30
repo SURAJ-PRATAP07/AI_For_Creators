@@ -433,14 +433,14 @@ Modules communicate via typed Python `dataclass` objects / validated dictionarie
   - [x] Build Phase 1 runner (`scripts/phase1_build_dataset.py`) and automated leakage tests (`tests/test_phase1_leakage.py` — 5/5 passed)
   - [x] Collect real YouTube data (`2,739` raw posts, `58` creators, `718 / 10,000` quota units) → privacy/maturity filter (`1,862` mature posts, `56` creators)
   - [x] Build processed CSV/Parquet dataset, simulated view-only prices & verify `eda_summary.json`
-- [x] **PHASE 2 — Machine Learning (Influencer Intel)** *(complete — all 3 ML evaluation tests + generalisation audit verified)*
+- [x] **PHASE 2 — Machine Learning (Influencer Intel)** *(complete & upgraded — `intel-20261230-1414`)*
   - [x] Build chronological train/val/test split (`1,264 / 268 / 274`)
-  - [x] Train & compare `xgboost`, `lightgbm`, and `random_forest` (`random_forest` won validation `RMSE log1p` on both targets)
-  - [x] Compute Baseline A (recent 5-post average): Views MAE **+22.52%** (`R²=0.577`), Engagement MAE **+12.80%** (`R²=0.395`)
-  - [x] Compute Baseline B (`gemini-3.5-flash-lite` JSON mode, `n=33/50` random test posts): Trained ML beat Gemini by **+47.4% MAE** and **+0.726 R²** (`models/baseline_llm_predictions.csv`)
-  - [x] Calibrate & verify 80% split-conformal intervals + binomial 95% CI (Views **78.8% ± 4.8%**, Engagement **76.6% ± 5.0%**)
-  - [x] Audit Seen vs. Unseen creator generalisation (15 unseen creators: Views `RMSE log1p = 1.2179`, Engagement `R² = 0.4010`)
-  - [x] Save artifacts & metrics in `models/`; document in `docs/model_methodology.md`; `tests/test_phase2_ml.py` passed (2/2)
+  - [x] Controlled benchmark suite (`scripts/phase2_experiments.py` → `models/experiment_report.json`): RF, ExtraTrees, HGB L2/L1, XGBoost, LightGBM, residual targets, Ridge, paired bootstrap CIs, feature ablation, creator-grouped 5-fold CV & top-50 errors
+  - [x] Promoted **`rf_hgb_l1_ensemble`** (pure sklearn, selected strictly on val `RMSE log1p`: Views `1.2219`, Engagement `1.2754`) over old `random_forest` baseline (`models/baseline_snapshot.json`)
+  - [x] Baseline A (recent 5-post average): Views MAE **+25.46%** (`RMSE log1p` **+19.48%**), Engagement MAE **+16.35%** (`RMSE log1p` **+12.67%**, sig. better on paired bootstrap)
+  - [x] Baseline B (`gemini-3.5-flash-lite` JSON mode, `n=33/50` random test posts): Trained ML beat Gemini by **+43.7% lower MAE** and **+0.701 R²** (`models/baseline_llm_predictions.csv`)
+  - [x] Upgraded to **Mondrian volatility-bucketed 80% split-conformal intervals** (Views **77.7% ± 4.9%**, Engagement **80.3% ± 4.7%**) + slice coverage audits + P01–P99 feature-range shift flags
+  - [x] Save artifacts & metrics in `models/`; document in `docs/model_methodology.md`; `tests/test_phase2_ml.py` passed (3/3)
 - [x] **PHASE 3 — Three Agents & Conflict Resolution** *(complete & verified)*
   - [x] Implement Trend Scout (`agents/trend_scout.py` — Statsmodels damped Holt + `<3d` maturity filter + within-creator same-store median momentum to eliminate channel-mix bias)
   - [x] Implement Influencer Intel (`agents/influencer_intel.py` — loads saved trained model)
@@ -461,7 +461,7 @@ Modules communicate via typed Python `dataclass` objects / validated dictionarie
   - [x] Automated leakage, ML, agent, optimiser, parser, copilot & SQLite tests (16/16 passed)
   - [x] Syntax-check & live Streamlit HTTP smoke test verified
   - [x] Complete `docs/system_architecture.md`, `docs/data_sources.md`, `docs/model_methodology.md` & deployment-ready `README.md`
-  - [x] Merged & hardened `proof-before-spend` branch (`utils/privacy.py` with expanded domain allowlist, `follower_count` leakage removal, `ml/time_machine.py` 4-window equal-k backtest winning **4/4** vs. both baselines, `optimisation/breaking_points.py` with active constraint forwarding & replacement creator reporting, `pages/6_Time_Machine.py` CSV-safe SaaS UI, `Home.py` & `pages/5_Model_Evaluation.py` aligned to 4-fold schema, **19/19 pytest** + **7/7 Streamlit AppTest** passing)
+  - [x] Merged & hardened `proof-before-spend` branch (`utils/privacy.py`, `follower_count` leakage removal, `ml/time_machine.py` 6-window equal-k backtest, `optimisation/breaking_points.py`, `pages/6_Time_Machine.py`) + deterministic Campaign Verdicts (`RECOMMENDED` / `CONSIDER` / `NOT RECOMMENDED`, CPM, P10 conservative reach, reliability label, shift flag) & Screen 5 Upgrades/Diagnostics tab (**21/21 pytest** + **7/7 Streamlit AppTest** passing)
   - [ ] Connect & deploy on Streamlit Community Cloud + verify live URL (user click)
 - [ ] **PHASE 7 — Hackathon Submission**
   - [x] Documented GitHub repository (`https://github.com/SURAJ-PRATAP07/AI_For_Creators`)

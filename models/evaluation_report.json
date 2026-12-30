@@ -1,6 +1,6 @@
 {
-  "model_version": "intel-20261230-1345",
-  "trained_at_utc": "2026-12-30T13:45:22.670309+00:00",
+  "model_version": "intel-20261230-1414",
+  "trained_at_utc": "2026-12-30T14:14:44.402242+00:00",
   "split_info": {
     "train_range": "2022-12-17T17:00:00+00:00 -> 2026-10-30T14:00:00+00:00",
     "val_range": "2026-10-30T15:00:00+00:00 -> 2026-11-17T08:00:00+00:00",
@@ -10,17 +10,8 @@
     "test_rows": "274"
   },
   "views": {
-    "selected_model": "random_forest",
+    "selected_model": "rf_hgb_l1_ensemble",
     "val_candidates": {
-      "xgboost": {
-        "mae": 328986.35,
-        "rmse": 1020101.91,
-        "median_ae": 64496.8,
-        "r2": 0.6145,
-        "mae_log1p": 1.0097,
-        "rmse_log1p": 1.3361,
-        "n_samples": 268
-      },
       "random_forest": {
         "mae": 330502.27,
         "rmse": 1067654.24,
@@ -28,6 +19,33 @@
         "r2": 0.5778,
         "mae_log1p": 0.9213,
         "rmse_log1p": 1.2472,
+        "n_samples": 268
+      },
+      "hist_gb_l1": {
+        "mae": 295615.47,
+        "rmse": 1013172.91,
+        "median_ae": 35427.11,
+        "r2": 0.6198,
+        "mae_log1p": 0.8778,
+        "rmse_log1p": 1.2278,
+        "n_samples": 268
+      },
+      "rf_hgb_l1_ensemble": {
+        "mae": 301385.67,
+        "rmse": 1021786.66,
+        "median_ae": 41486.28,
+        "r2": 0.6133,
+        "mae_log1p": 0.887,
+        "rmse_log1p": 1.2219,
+        "n_samples": 268
+      },
+      "xgboost": {
+        "mae": 328986.35,
+        "rmse": 1020101.91,
+        "median_ae": 64496.8,
+        "r2": 0.6145,
+        "mae_log1p": 1.0097,
+        "rmse_log1p": 1.3361,
         "n_samples": 268
       },
       "lightgbm": {
@@ -41,15 +59,6 @@
       }
     },
     "test_candidates": {
-      "xgboost": {
-        "mae": 476441.09,
-        "rmse": 1691657.32,
-        "median_ae": 68552.67,
-        "r2": 0.4553,
-        "mae_log1p": 1.0498,
-        "rmse_log1p": 1.3284,
-        "n_samples": 274
-      },
       "random_forest": {
         "mae": 396452.54,
         "rmse": 1490292.68,
@@ -57,6 +66,33 @@
         "r2": 0.5773,
         "mae_log1p": 0.9474,
         "rmse_log1p": 1.2342,
+        "n_samples": 274
+      },
+      "hist_gb_l1": {
+        "mae": 378836.96,
+        "rmse": 1581518.68,
+        "median_ae": 41019.73,
+        "r2": 0.5239,
+        "mae_log1p": 0.9322,
+        "rmse_log1p": 1.2428,
+        "n_samples": 274
+      },
+      "rf_hgb_l1_ensemble": {
+        "mae": 381415.73,
+        "rmse": 1532912.95,
+        "median_ae": 46141.85,
+        "r2": 0.5527,
+        "mae_log1p": 0.9246,
+        "rmse_log1p": 1.2245,
+        "n_samples": 274
+      },
+      "xgboost": {
+        "mae": 476441.09,
+        "rmse": 1691657.32,
+        "median_ae": 68552.67,
+        "r2": 0.4553,
+        "mae_log1p": 1.0498,
+        "rmse_log1p": 1.3284,
         "n_samples": 274
       },
       "lightgbm": {
@@ -70,44 +106,108 @@
       }
     },
     "test_metrics": {
-      "mae": 396452.54,
-      "rmse": 1490292.68,
-      "median_ae": 52569.81,
-      "r2": 0.5773,
-      "mae_log1p": 0.9474,
-      "rmse_log1p": 1.2342,
+      "mae": 381415.73,
+      "rmse": 1532912.95,
+      "median_ae": 46141.85,
+      "r2": 0.5527,
+      "mae_log1p": 0.9246,
+      "rmse_log1p": 1.2245,
       "n_samples": 274
     },
     "interval_coverage": {
       "nominal_coverage": 0.8,
-      "empirical_coverage": 0.7883211678832117,
-      "calibration_error": -0.011678832116788329,
-      "pct_below_lower": 0.13138686131386862,
-      "pct_above_upper": 0.08029197080291971,
-      "mean_interval_width": 2230702.550202264,
-      "median_interval_width": 336013.15748471656,
+      "empirical_coverage": 0.7773722627737226,
+      "calibration_error": -0.022627737226277422,
+      "pct_below_lower": 0.1386861313868613,
+      "pct_above_upper": 0.08394160583941605,
+      "mean_interval_width": 1874261.5626351272,
+      "median_interval_width": 330269.40542096517,
       "n_observations": 274,
-      "binomial_95_margin": 0.0484
+      "binomial_95_margin": 0.0493
     },
+    "slice_coverage": {
+      "by_seen_status": {
+        "seen": {
+          "n": 122,
+          "coverage": 0.7869,
+          "median_width": 786272.4
+        },
+        "unseen": {
+          "n": 152,
+          "coverage": 0.7697,
+          "median_width": 255407.0
+        }
+      },
+      "by_creator_size": {
+        "small": {
+          "n": 92,
+          "coverage": 0.7826,
+          "median_width": 65696.4
+        },
+        "medium": {
+          "n": 93,
+          "coverage": 0.7204,
+          "median_width": 322923.1
+        },
+        "large": {
+          "n": 89,
+          "coverage": 0.8315,
+          "median_width": 2521600.0
+        }
+      },
+      "by_category": {
+        "beauty": {
+          "n": 64,
+          "coverage": 0.6406,
+          "median_width": 425806.1
+        },
+        "college_lifestyle": {
+          "n": 11,
+          "coverage": 1.0,
+          "median_width": 1782687.1
+        },
+        "fitness": {
+          "n": 24,
+          "coverage": 0.875,
+          "median_width": 219797.3
+        },
+        "lifestyle": {
+          "n": 24,
+          "coverage": 0.875,
+          "median_width": 56651.2
+        },
+        "skincare": {
+          "n": 71,
+          "coverage": 0.7183,
+          "median_width": 376704.6
+        },
+        "tech_gadgets": {
+          "n": 80,
+          "coverage": 0.85,
+          "median_width": 1722385.0
+        }
+      }
+    },
+    "sum_actual_over_pred_p50": 1.489,
     "generalisation": {
       "seen_creators_count": 23,
       "unseen_creators_count": 15,
       "seen_post_metrics": {
-        "mae": 710655.45,
-        "rmse": 2205972.45,
-        "median_ae": 86032.88,
-        "r2": 0.5576,
-        "mae_log1p": 0.9216,
-        "rmse_log1p": 1.2542,
+        "mae": 683209.6,
+        "rmse": 2269797.58,
+        "median_ae": 87092.34,
+        "r2": 0.5316,
+        "mae_log1p": 0.902,
+        "rmse_log1p": 1.247,
         "n_samples": 122
       },
       "unseen_post_metrics": {
-        "mae": 144263.36,
-        "rmse": 312629.35,
-        "median_ae": 37459.17,
-        "r2": 0.2252,
-        "mae_log1p": 0.9681,
-        "rmse_log1p": 1.2179,
+        "mae": 139186.43,
+        "rmse": 317365.52,
+        "median_ae": 31136.8,
+        "r2": 0.2016,
+        "mae_log1p": 0.9428,
+        "rmse_log1p": 1.2062,
         "n_samples": 152
       }
     },
@@ -132,8 +232,8 @@
       }
     },
     "improvement_vs_recent_avg_pct": {
-      "test_mae_pct": 22.52,
-      "test_rmse_log1p_pct": 18.85
+      "test_mae_pct": 25.46,
+      "test_rmse_log1p_pct": 19.48
     },
     "baseline_llm": {
       "status": "executed",
@@ -152,12 +252,12 @@
       },
       "subset_note": "Evaluated on 33/50 random chronological test posts (seed=42) using gemini-3.5-flash-lite JSON mode with identical pre-publication features.",
       "trained_model_metrics_same_subset": {
-        "mae": 419744.56,
-        "rmse": 1687208.91,
-        "median_ae": 47380.12,
-        "r2": 0.4059,
-        "mae_log1p": 0.7327,
-        "rmse_log1p": 0.9426,
+        "mae": 449748.15,
+        "rmse": 1722158.73,
+        "median_ae": 46333.4,
+        "r2": 0.381,
+        "mae_log1p": 0.7629,
+        "rmse_log1p": 0.9796,
         "n_samples": 33
       },
       "recent_avg_metrics_same_subset": {
@@ -222,17 +322,8 @@
     ]
   },
   "engagement": {
-    "selected_model": "random_forest",
+    "selected_model": "rf_hgb_l1_ensemble",
     "val_candidates": {
-      "xgboost": {
-        "mae": 4306.93,
-        "rmse": 12156.22,
-        "median_ae": 844.97,
-        "r2": 0.59,
-        "mae_log1p": 1.0185,
-        "rmse_log1p": 1.4459,
-        "n_samples": 268
-      },
       "random_forest": {
         "mae": 4456.09,
         "rmse": 12075.94,
@@ -240,6 +331,33 @@
         "r2": 0.5954,
         "mae_log1p": 0.9227,
         "rmse_log1p": 1.28,
+        "n_samples": 268
+      },
+      "hist_gb_l1": {
+        "mae": 4274.19,
+        "rmse": 12308.77,
+        "median_ae": 602.28,
+        "r2": 0.5797,
+        "mae_log1p": 0.9219,
+        "rmse_log1p": 1.2943,
+        "n_samples": 268
+      },
+      "rf_hgb_l1_ensemble": {
+        "mae": 4220.14,
+        "rmse": 11948.44,
+        "median_ae": 727.74,
+        "r2": 0.6039,
+        "mae_log1p": 0.914,
+        "rmse_log1p": 1.2754,
+        "n_samples": 268
+      },
+      "xgboost": {
+        "mae": 4306.93,
+        "rmse": 12156.22,
+        "median_ae": 844.97,
+        "r2": 0.59,
+        "mae_log1p": 1.0185,
+        "rmse_log1p": 1.4459,
         "n_samples": 268
       },
       "lightgbm": {
@@ -253,15 +371,6 @@
       }
     },
     "test_candidates": {
-      "xgboost": {
-        "mae": 8089.93,
-        "rmse": 34515.64,
-        "median_ae": 817.75,
-        "r2": 0.3018,
-        "mae_log1p": 1.1059,
-        "rmse_log1p": 1.6096,
-        "n_samples": 274
-      },
       "random_forest": {
         "mae": 7313.53,
         "rmse": 32142.58,
@@ -269,6 +378,33 @@
         "r2": 0.3945,
         "mae_log1p": 1.0075,
         "rmse_log1p": 1.3635,
+        "n_samples": 274
+      },
+      "hist_gb_l1": {
+        "mae": 6895.52,
+        "rmse": 32417.08,
+        "median_ae": 605.69,
+        "r2": 0.3841,
+        "mae_log1p": 0.9428,
+        "rmse_log1p": 1.2943,
+        "n_samples": 274
+      },
+      "rf_hgb_l1_ensemble": {
+        "mae": 7015.46,
+        "rmse": 32224.56,
+        "median_ae": 651.99,
+        "r2": 0.3914,
+        "mae_log1p": 0.9629,
+        "rmse_log1p": 1.3153,
+        "n_samples": 274
+      },
+      "xgboost": {
+        "mae": 8089.93,
+        "rmse": 34515.64,
+        "median_ae": 817.75,
+        "r2": 0.3018,
+        "mae_log1p": 1.1059,
+        "rmse_log1p": 1.6096,
         "n_samples": 274
       },
       "lightgbm": {
@@ -282,44 +418,108 @@
       }
     },
     "test_metrics": {
-      "mae": 7313.53,
-      "rmse": 32142.58,
-      "median_ae": 734.09,
-      "r2": 0.3945,
-      "mae_log1p": 1.0075,
-      "rmse_log1p": 1.3635,
+      "mae": 7015.46,
+      "rmse": 32224.56,
+      "median_ae": 651.99,
+      "r2": 0.3914,
+      "mae_log1p": 0.9629,
+      "rmse_log1p": 1.3153,
       "n_samples": 274
     },
     "interval_coverage": {
       "nominal_coverage": 0.8,
-      "empirical_coverage": 0.7664233576642335,
-      "calibration_error": -0.033576642335766516,
-      "pct_below_lower": 0.12408759124087591,
-      "pct_above_upper": 0.10948905109489052,
-      "mean_interval_width": 27668.219222884323,
-      "median_interval_width": 3368.7867249734422,
+      "empirical_coverage": 0.8029197080291971,
+      "calibration_error": 0.0029197080291970545,
+      "pct_below_lower": 0.09854014598540146,
+      "pct_above_upper": 0.09854014598540146,
+      "mean_interval_width": 26773.58166916187,
+      "median_interval_width": 4093.2441221125678,
       "n_observations": 274,
-      "binomial_95_margin": 0.0501
+      "binomial_95_margin": 0.0471
     },
+    "slice_coverage": {
+      "by_seen_status": {
+        "seen": {
+          "n": 122,
+          "coverage": 0.8361,
+          "median_width": 13722.1
+        },
+        "unseen": {
+          "n": 152,
+          "coverage": 0.7763,
+          "median_width": 2662.9
+        }
+      },
+      "by_creator_size": {
+        "small": {
+          "n": 92,
+          "coverage": 0.7609,
+          "median_width": 956.9
+        },
+        "medium": {
+          "n": 93,
+          "coverage": 0.7742,
+          "median_width": 4038.1
+        },
+        "large": {
+          "n": 89,
+          "coverage": 0.8764,
+          "median_width": 41340.0
+        }
+      },
+      "by_category": {
+        "beauty": {
+          "n": 64,
+          "coverage": 0.7812,
+          "median_width": 4201.4
+        },
+        "college_lifestyle": {
+          "n": 11,
+          "coverage": 1.0,
+          "median_width": 20113.0
+        },
+        "fitness": {
+          "n": 24,
+          "coverage": 0.4583,
+          "median_width": 236.6
+        },
+        "lifestyle": {
+          "n": 24,
+          "coverage": 0.9583,
+          "median_width": 1030.5
+        },
+        "skincare": {
+          "n": 71,
+          "coverage": 0.7465,
+          "median_width": 3664.9
+        },
+        "tech_gadgets": {
+          "n": 80,
+          "coverage": 0.9,
+          "median_width": 20887.4
+        }
+      }
+    },
+    "sum_actual_over_pred_p50": 1.555,
     "generalisation": {
       "seen_creators_count": 23,
       "unseen_creators_count": 15,
       "seen_post_metrics": {
-        "mae": 13803.65,
-        "rmse": 47874.78,
-        "median_ae": 2464.24,
-        "r2": 0.3645,
-        "mae_log1p": 0.9731,
-        "rmse_log1p": 1.3511,
+        "mae": 13253.78,
+        "rmse": 47995.0,
+        "median_ae": 2346.01,
+        "r2": 0.3613,
+        "mae_log1p": 0.9513,
+        "rmse_log1p": 1.3303,
         "n_samples": 122
       },
       "unseen_post_metrics": {
-        "mae": 2104.35,
-        "rmse": 4770.03,
-        "median_ae": 419.48,
-        "r2": 0.401,
-        "mae_log1p": 1.0352,
-        "rmse_log1p": 1.3734,
+        "mae": 2008.39,
+        "rmse": 4797.36,
+        "median_ae": 364.17,
+        "r2": 0.3941,
+        "mae_log1p": 0.9722,
+        "rmse_log1p": 1.3032,
         "n_samples": 152
       }
     },
@@ -344,8 +544,8 @@
       }
     },
     "improvement_vs_recent_avg_pct": {
-      "test_mae_pct": 12.8,
-      "test_rmse_log1p_pct": 9.47
+      "test_mae_pct": 16.35,
+      "test_rmse_log1p_pct": 12.67
     },
     "top_features": [
       {
@@ -401,7 +601,7 @@
   "limitations": [
     "`follower_count` is a collection-time subscriber snapshot rather than historical per-post count.",
     "Public YouTube Data API v3 omits shares, so engagement = likes + comments.",
-    "Extreme viral outliers can inflate original-scale RMSE even when log-scale ranking improves.",
+    "Point estimates represent typical-post (P50 / median) outcomes via expm1(log1p); naive Duan smearing over-corrects on viral tails, so total actual reach can exceed summed P50 estimates during viral weeks.",
     "Model predictions reflect organic historical uploads; paid/sponsored integrations may differ."
   ]
 }

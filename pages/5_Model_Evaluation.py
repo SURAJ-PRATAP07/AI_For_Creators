@@ -35,8 +35,8 @@ c3.metric("Validation (15%)", si["val_rows"], si["val_range"][:10] + " → " + s
 c4.metric("Test (15%)", si["test_rows"], si["test_range"][:10] + " → " + si["test_range"].split(" -> ")[1][:10])
 
 st.divider()
-tab_t12, tab_t3, tab_t4, tab_lim = st.tabs(
-    ["Temporal & Baselines", "80% Calibration", "Allocation Backtest", "Limitations"]
+tab_t12, tab_t3, tab_t4, tab_upg, tab_lim = st.tabs(
+    ["Temporal & Baselines", "80% Calibration", "Allocation Backtest", "Upgrades & Diagnostics", "Limitations"]
 )
 
 with tab_t12:
@@ -68,7 +68,7 @@ with tab_t12:
             f"random test posts, parse fails: {llm_b.get('parse_failures', 0)})"
         )
         sub_df = pd.DataFrame([
-            {"Predictor": "Trained ML (random_forest)", **llm_b["trained_model_metrics_same_subset"]},
+            {"Predictor": f"Trained ML ({ev['views']['selected_model']})", **llm_b["trained_model_metrics_same_subset"]},
             {"Predictor": f"LLM Baseline ({llm_b.get('model')})", **llm_b["metrics_on_subset"]},
             {"Predictor": "Recent 5-Post Average", **llm_b["recent_avg_metrics_same_subset"]},
         ])
@@ -159,12 +159,101 @@ with tab_t4:
                 "recent_average": "#F59E0B",
                 "most_followed": "#94A3B8",
             },
-            title="Realised Engagement per ₹1 Lakh Across 4 Unseen Rolling Windows",
+            title=f"Realised Engagement per ₹1 Lakh Across {bt_sum.get('windows_total', len(bt['folds']))} Unseen Rolling Windows",
         )
         fig_bt.update_layout(height=360, xaxis_title="Cutoff Date", yaxis_title="Engagement / ₹1 Lakh")
         st.plotly_chart(fig_bt, use_container_width=True)
         st.dataframe(bt_df, use_container_width=True, hide_index=True)
         st.caption(bt["note"])
+
+with tab_upg:
+    st.subheader("Verified Model Upgrades, Bootstrap CIs & Error Diagnostics")
+    base = artifacts.get("baseline")
+    exp = artifacts.get("experiments")
+
+    if base:
+        st.markdown(f"**Old Baseline (`{base.get('model_version')}`) vs. Current Production (`{ev.get('model_version')}`)**")
+        cmp_rows = []
+        for target in ("views", "engagement"):
+            b_sec, n_sec = base[target], ev[target]
+            cmp_rows.append({
+                "Target": target.title(),
+                "Old Model": b_sec["selected_model"],
+                "New Model": n_sec["selected_model"],
+                "Old Test MAE": f"{b_sec['test_metrics']['mae']:,.1f}",
+                "New Test MAE": f"{n_sec['test_metrics']['mae']:,.1f}",
+                "Old RMSE log1p": b_sec["test_metrics"]["rmse_log1p"],
+                "New RMSE log1p": n_sec["test_metrics"]["rmse_log1p"],
+                "Old 80% Cov": f"{b_sec['interval_coverage']['empirical_coverage']*100:.1f}%",
+                "New 80% Cov": f"{n_sec['interval_coverage']['empirical_coverage']*100:.1f}%",
+            })
+        st.dataframe(pd.DataFrame(cmp_rows), use_container_width=True, hide_index=True)
+
+    # Slice calibration breakdown from active production model
+    slice_target = st.radio("Slice Calibration Target", ["views", "engagement"], horizontal=True)
+    sl = ev[slice_target].get("slice_coverage")
+    if sl:
+        sc1, sc2, sc3 = st.columns(3)
+        with sc1:
+            st.markdown("**By Seen / Unseen Creator**")
+            st.dataframe(pd.DataFrame([{"Slice": k, **v} for k, v in sl["by_seen_status"].items()]), use_container_width=True, hide_index=True)
+        with sc2:
+            st.markdown("**By Creator Size Tercile**")
+            st.dataframe(pd.DataFrame([{"Slice": k, **v} for k, v in sl["by_creator_size"].items()]), use_container_width=True, hide_index=True)
+        with sc3:
+            st.markdown("**By Content Category**")
+            st.dataframe(pd.DataFrame([{"Slice": k, **v} for k, v in sl["by_category"].items()]), use_container_width=True, hide_index=True)
+
+    if exp:
+        e_sec = exp[slice_target]
+        st.markdown(f"**Controlled Benchmark & Paired Bootstrap CIs (`{slice_target.title()}` vs. `rf_log1p`)**")
+        boot_rows = []
+        for mname, br in e_sec.get("bootstrap_vs_rf_log1p", {}).items():
+            d = br["rmse_log1p"]
+            status = "Sig. Better" if d["significant_better"] else "Sig. Worse" if d["significant_worse"] else "Tied (95% CI spans 0)"
+            boot_rows.append({
+                "Candidate": mname,
+                "Δ RMSE log1p": f"{d['diff']:+.4f}",
+                "95% CI": f"[{d['ci_low_95']:+.4f}, {d['ci_high_95']:+.4f}]",
+                "Verdict": status,
+                "Fit (ms)": e_sec["models"].get(mname, {}).get("fit_ms", 0),
+            })
+        st.dataframe(pd.DataFrame(boot_rows), use_container_width=True, hide_index=True)
+
+        ac1, ac2 = st.columns(2)
+        with ac1:
+            ab_df = pd.DataFrame(e_sec.get("feature_ablation", []))
+            if not ab_df.empty:
+                fig_ab = px.bar(
+                    ab_df,
+                    x="val_delta_rmse_log1p",
+                    y="dropped_group",
+                    orientation="h",
+                    title=f"Feature-Group Ablation ({slice_target.title()} — Δ Val RMSE log1p When Dropped)",
+                )
+                fig_ab.update_layout(height=320, yaxis={"categoryorder": "total ascending"})
+                st.plotly_chart(fig_ab, use_container_width=True)
+        with ac2:
+            cv_rows = [{"Model": k, **v} for k, v in e_sec.get("creator_grouped_5fold_cv", {}).items()]
+            if cv_rows:
+                st.markdown(f"**Creator-Grouped 5-Fold CV (`{slice_target.title()}`, Train+Val)**")
+                st.dataframe(pd.DataFrame(cv_rows), use_container_width=True, hide_index=True)
+            t50 = e_sec.get("top50_errors_summary", {})
+            if t50:
+                st.markdown(
+                    f"**Top-50 Error Concentration (`{slice_target.title()}`):** "
+                    f"`{t50.get('share_of_total_sse_pct', 0)}%` of SSE and "
+                    f"`{t50.get('share_of_total_abs_error_pct', 0)}%` of absolute error "
+                    f"({t50.get('under_predictions', 0)} under-predictions vs. {t50.get('over_predictions', 0)} over-predictions)."
+                )
+        st.caption(
+            "Median vs. mean note: `expm1(log1p)` predicts typical-post (P50) outcomes. "
+            f"Test sum(actual)/sum(P50) = **{ev[slice_target].get('sum_actual_over_pred_p50', 'N/A')}×**. "
+            "Unclipped/naive Duan smearing over-corrects sharply on viral outliers (see `models/experiment_report.json`), "
+            "so we keep honest P50 point estimates."
+        )
+    else:
+        st.info("Run `python scripts/phase2_experiments.py` to populate benchmark & ablation diagnostics.")
 
 with tab_lim:
     st.subheader("Documented Limitations & Governance")

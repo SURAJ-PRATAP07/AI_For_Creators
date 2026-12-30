@@ -8,6 +8,7 @@ import pandas as pd
 from ml.calibration import (
     apply_conformal_interval,
     evaluate_interval_coverage,
+    fit_mondrian_conformal_quantiles,
     fit_split_conformal_quantiles,
 )
 from ml.feature_engineering import build_features
@@ -81,3 +82,21 @@ def test_train_save_load_predict_roundtrip(tmp_path) -> None:
     assert (preds["predicted_views"] <= preds["views_high_80"]).all()
     assert (preds["eng_low_80"] <= preds["predicted_engagement"]).all()
     assert (preds["predicted_engagement"] <= preds["eng_high_80"]).all()
+    assert "shift_flag" in preds.columns
+
+
+def test_mondrian_conformal_differentiates_volatility_buckets() -> None:
+    rng = np.random.default_rng(123)
+    n = 200
+    vol = np.concatenate([np.full(n // 2, 0.2), np.full(n // 2, 1.8)])
+    noise = np.concatenate([rng.normal(0, 0.25, n // 2), rng.normal(0, 0.90, n // 2)])
+    y_val_log = 9.0 + noise
+    y_pred_log = np.full(n, 9.0)
+
+    cal = fit_mondrian_conformal_quantiles(y_val_log, y_pred_log, vol, nominal_coverage=0.80)
+    assert cal["method"] == "mondrian_volatility_split_conformal_log1p"
+
+    _, lo, hi = apply_conformal_interval(np.full(n, 9.0), cal, volatility=vol)
+    low_vol_width = np.median((hi - lo)[: n // 2])
+    high_vol_width = np.median((hi - lo)[n // 2 :])
+    assert high_vol_width > low_vol_width

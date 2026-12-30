@@ -101,3 +101,8 @@ def test_conflict_resolver_penalises_disagreement_and_applies_exclusions() -> No
     assert by_id["CR_002"].agent_conflict is True
     assert by_id["CR_001"].composite_score > by_id["CR_002"].composite_score
     assert by_id["CR_002"].recommendation_confidence != "high"
+    assert by_id["CR_001"].verdict == "RECOMMENDED"
+    assert by_id["CR_002"].verdict == "NOT RECOMMENDED"
+    assert by_id["CR_001"].cost_per_1k_expected_views > 0
+    assert by_id["CR_001"].conservative_views_p10 == by_id["CR_001"].views_low_80
+    assert by_id["CR_001"].engagement_quality_pct > 0

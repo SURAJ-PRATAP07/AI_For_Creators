@@ -45,6 +45,9 @@ class CreatorPrediction:
     model_version: str
     selected_model_type: str
     explanation: str
+    reliability_label: str = "MODERATE"   # "HIGH" | "MODERATE" | "LOW" | "INSUFFICIENT_DATA"
+    shift_flag: bool = False
+    shift_feature_count: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -122,19 +125,33 @@ class InfluencerIntelAgent:
             d_views = _safe_delta_pct(pred_views, rec_views)
             d_eng = _safe_delta_pct(pred_eng, rec_eng)
             rel_unc = float((v_hi - v_lo) / max(pred_views, 1.0))
+            shift_flag = bool(row.get("shift_flag", False))
+            shift_count = int(row.get("shift_feature_count", 0))
 
-            if n_posts >= 25 and rel_unc <= 3.0:
+            if n_posts >= 25 and rel_unc <= 3.0 and not shift_flag:
                 confidence = "high"
             elif n_posts >= 12:
                 confidence = "medium"
             else:
                 confidence = "low"
 
+            # Explicit empirical reliability label (never framed as a probability).
+            if n_posts < 10:
+                reliability_label = "INSUFFICIENT_DATA"
+            elif shift_flag or rel_unc > 5.0 or n_posts < 15:
+                reliability_label = "LOW"
+            elif n_posts >= 25 and rel_unc <= 3.0:
+                reliability_label = "HIGH"
+            else:
+                reliability_label = "MODERATE"
+
+            shift_note = f" Training-range shift detected ({shift_count} features)." if shift_flag else ""
             explanation = (
-                f"Trained {self.selected_model_type} ({self.model_version}) predicts "
-                f"{pred_views:,.0f} views [80%: {v_lo:,.0f}–{v_hi:,.0f}] ({d_views:+.1f}% vs recent avg) "
-                f"and {pred_eng:,.0f} engagements [80%: {e_lo:,.0f}–{e_hi:,.0f}] "
-                f"({d_eng:+.1f}% vs recent avg) based on {n_posts} historical posts."
+                f"Trained {self.selected_model_type} ({self.model_version}) predicts typical post (P50): "
+                f"{pred_views:,.0f} views [P10–P90: {v_lo:,.0f}–{v_hi:,.0f}] ({d_views:+.1f}% vs recent avg) "
+                f"and {pred_eng:,.0f} engagements [P10–P90: {e_lo:,.0f}–{e_hi:,.0f}] "
+                f"({d_eng:+.1f}% vs recent avg) from {n_posts} historical posts. "
+                f"Reliability: {reliability_label}.{shift_note}"
             )
 
             results[cid] = CreatorPrediction(
@@ -158,6 +175,9 @@ class InfluencerIntelAgent:
                 model_version=self.model_version,
                 selected_model_type=self.selected_model_type,
                 explanation=explanation,
+                reliability_label=reliability_label,
+                shift_flag=shift_flag,
+                shift_feature_count=shift_count,
             )
 
         return results

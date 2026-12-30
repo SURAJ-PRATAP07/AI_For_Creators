@@ -108,6 +108,8 @@ def load_evaluation_artifacts() -> dict[str, Any]:
     for key, path in (
         ("eda", EDA_SUMMARY_JSON),
         ("eval", MODELS_DIR / "evaluation_report.json"),
+        ("baseline", MODELS_DIR / "baseline_snapshot.json"),
+        ("experiments", MODELS_DIR / "experiment_report.json"),
         ("meta", MODELS_DIR / "model_metadata.json"),
         ("backtest", MODELS_DIR / "backtest_report.json"),
     ):

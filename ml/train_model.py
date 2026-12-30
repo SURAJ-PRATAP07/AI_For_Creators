@@ -3,8 +3,12 @@
 Follows strict leakage-prevention rules from `PROJECT_GUIDE.md`:
 - Chronological train / val / test split only (no random K-fold shuffling).
 - Preprocessing pipelines (`SimpleImputer`, `OneHotEncoder`) fit ONLY on train.
-- Candidate models (`XGBoost`, `LightGBM`, `RandomForest`) compared on validation set.
-- Split-conformal 80% prediction intervals calibrated ONLY on validation residuals.
+- Candidate models (`RandomForest`, `HistGradientBoosting L1`, `RF+HGB_L1 Ensemble`,
+  `XGBoost`, optional `LightGBM`) compared strictly on chronological validation set.
+- Mondrian volatility-bucketed split-conformal 80% prediction intervals (P10–P90)
+  calibrated ONLY on validation residuals (automatic fallback to global conformal
+  for tiny fixtures).
+- Training-set feature P01–P99 ranges stored for lightweight shift/OOD detection.
 - Strictly unseen chronological test set evaluated once at the end.
 - Baseline A (creator recent average) and optional Baseline B (LLM) compared fairly.
 """
@@ -20,7 +24,11 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import (
+    HistGradientBoostingRegressor,
+    RandomForestRegressor,
+    VotingRegressor,
+)
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
@@ -29,7 +37,8 @@ from xgboost import XGBRegressor
 from ml.calibration import (
     apply_conformal_interval,
     evaluate_interval_coverage,
-    fit_split_conformal_quantiles,
+    evaluate_slice_coverage,
+    fit_mondrian_conformal_quantiles,
 )
 from ml.evaluation import (
     compute_regression_metrics,
@@ -69,8 +78,58 @@ def _build_preprocessor() -> ColumnTransformer:
 
 
 def _candidate_estimators(random_state: int = 42) -> dict[str, Any]:
-    """Return candidate tree regressors trained on `log1p(target)`."""
+    """Return candidate tree regressors trained on `log1p(target)`.
+
+    All core candidates (`random_forest`, `hist_gb_l1`, `rf_hgb_l1_ensemble`, `xgboost`)
+    are pure scikit-learn / wheel-friendly across Python 3.10–3.14.
+    """
+    rf = RandomForestRegressor(
+        n_estimators=300,
+        max_depth=12,
+        min_samples_leaf=3,
+        random_state=random_state,
+        n_jobs=-1,
+    )
+    hgb_l1 = HistGradientBoostingRegressor(
+        loss="absolute_error",
+        max_iter=250,
+        learning_rate=0.04,
+        max_leaf_nodes=15,
+        min_samples_leaf=15,
+        l2_regularization=1.0,
+        random_state=random_state,
+    )
+    rf_hgb_ens = VotingRegressor(
+        estimators=[
+            (
+                "rf",
+                RandomForestRegressor(
+                    n_estimators=300,
+                    max_depth=12,
+                    min_samples_leaf=3,
+                    random_state=random_state,
+                    n_jobs=-1,
+                ),
+            ),
+            (
+                "hgb_l1",
+                HistGradientBoostingRegressor(
+                    loss="absolute_error",
+                    max_iter=250,
+                    learning_rate=0.04,
+                    max_leaf_nodes=15,
+                    min_samples_leaf=15,
+                    l2_regularization=1.0,
+                    random_state=random_state,
+                ),
+            ),
+        ]
+    )
+
     estimators: dict[str, Any] = {
+        "random_forest": rf,
+        "hist_gb_l1": hgb_l1,
+        "rf_hgb_l1_ensemble": rf_hgb_ens,
         "xgboost": XGBRegressor(
             n_estimators=350,
             max_depth=5,
@@ -82,13 +141,6 @@ def _candidate_estimators(random_state: int = 42) -> dict[str, Any]:
             random_state=random_state,
             n_jobs=-1,
             verbosity=0,
-        ),
-        "random_forest": RandomForestRegressor(
-            n_estimators=300,
-            max_depth=12,
-            min_samples_leaf=3,
-            random_state=random_state,
-            n_jobs=-1,
         ),
     }
 
@@ -117,10 +169,16 @@ def _extract_top_feature_importances(pipeline: Pipeline, top_n: int = 12) -> lis
     """Extract readable feature importances from a fitted sklearn Pipeline."""
     pre = pipeline.named_steps["preprocessor"]
     model = pipeline.named_steps["model"]
-    if not hasattr(model, "feature_importances_"):
+    imp_source = model
+    if isinstance(model, VotingRegressor):
+        # Use the Random Forest component for readable Gini importances.
+        rf_member = model.named_estimators_.get("rf")
+        if rf_member is not None and hasattr(rf_member, "feature_importances_"):
+            imp_source = rf_member
+    if not hasattr(imp_source, "feature_importances_"):
         return []
     raw_names = list(pre.get_feature_names_out())
-    importances = np.asarray(model.feature_importances_, dtype=float)
+    importances = np.asarray(imp_source.feature_importances_, dtype=float)
     total = float(importances.sum()) or 1.0
     pairs = [
         {"feature": name.replace("num__", "").replace("cat__", ""), "importance": round(float(val / total), 4)}
@@ -128,6 +186,32 @@ def _extract_top_feature_importances(pipeline: Pipeline, top_n: int = 12) -> lis
     ]
     pairs.sort(key=lambda item: item["importance"], reverse=True)
     return pairs[:top_n]
+
+
+def _compute_training_feature_ranges(train_df: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """Store P01/P99 bounds for key pre-publication scale/volatility features (shift check)."""
+    key_cols = [
+        "rolling_10_median_views",
+        "rolling_5_median_views",
+        "rolling_10_median_engagement",
+        "rolling_5_mean_engagement_rate",
+        "recent_cv_views",
+        "lag1_to_med5_views_ratio",
+        "days_since_prev_post",
+    ]
+    ranges: dict[str, dict[str, float]] = {}
+    for col in key_cols:
+        if col not in train_df.columns:
+            continue
+        vals = train_df[col].dropna().to_numpy(dtype=float)
+        if len(vals) < 10:
+            continue
+        ranges[col] = {
+            "p01": round(float(np.quantile(vals, 0.01)), 4),
+            "p50": round(float(np.quantile(vals, 0.50)), 4),
+            "p99": round(float(np.quantile(vals, 0.99)), 4),
+        }
+    return ranges
 
 
 def _train_and_select_for_target(
@@ -149,6 +233,8 @@ def _train_and_select_for_target(
 
     y_train_log = np.log1p(y_train)
     y_val_log = np.log1p(y_val)
+    val_vol = val_df["recent_cv_views"].fillna(0.0).to_numpy(dtype=float)
+    test_vol = test_df["recent_cv_views"].fillna(0.0).to_numpy(dtype=float)
 
     train_median = float(np.median(y_train))
 
@@ -169,14 +255,15 @@ def _train_and_select_for_target(
         val_candidates[name] = val_metrics
         fitted_pipes[name] = pipe
 
-    # Select winning model strictly on chronological VALIDATION RMSE in log1p space
-    # (robust to single viral outliers while aligned with original-scale ranking).
+    # Select winning model strictly on chronological VALIDATION RMSE in log1p space.
     best_name = min(val_candidates, key=lambda k: val_candidates[k]["rmse_log1p"])
     best_pipe = fitted_pipes[best_name]
 
-    # Calibrate 80% split-conformal intervals strictly on VALIDATION residuals.
+    # Calibrate 80% Mondrian volatility-bucketed split-conformal intervals strictly on VALIDATION.
     val_pred_log_best = best_pipe.predict(X_val)
-    calibration = fit_split_conformal_quantiles(y_val_log, val_pred_log_best, nominal_coverage=0.80)
+    calibration = fit_mondrian_conformal_quantiles(
+        y_val_log, val_pred_log_best, val_vol, nominal_coverage=0.80
+    )
 
     # Also compute test metrics for all candidates for transparent reporting.
     test_model_comparison: dict[str, dict[str, float]] = {}
@@ -186,7 +273,7 @@ def _train_and_select_for_target(
 
     # Final unseen chronological TEST evaluation for selected model + interval calibration.
     test_pred_log = best_pipe.predict(X_test)
-    t_pt, t_lo, t_hi = apply_conformal_interval(test_pred_log, calibration)
+    t_pt, t_lo, t_hi = apply_conformal_interval(test_pred_log, calibration, volatility=test_vol)
     test_metrics = compute_regression_metrics(y_test, t_pt)
     interval_eval = evaluate_interval_coverage(y_test, t_lo, t_hi, nominal_coverage=0.80)
 
@@ -198,7 +285,6 @@ def _train_and_select_for_target(
         "test": compute_regression_metrics(y_test, base_avg_test),
     }
 
-    # Improvement over Baseline A on test set.
     mae_improvement_pct = (
         (baseline_avg_metrics["test"]["mae"] - test_metrics["mae"])
         / max(baseline_avg_metrics["test"]["mae"], 1e-9)
@@ -215,7 +301,10 @@ def _train_and_select_for_target(
     n_cov = max(int(interval_eval["n_observations"]), 1)
     interval_eval["binomial_95_margin"] = round(float(1.96 * np.sqrt(p_cov * (1.0 - p_cov) / n_cov)), 4)
 
-    # Seen vs. Unseen creator generalisation breakdown (audit only — never used to tune!).
+    # Median-vs-mean total reach check (Jensen's inequality audit — never silently smeared!).
+    total_actual_over_pred = float(y_test.sum() / max(t_pt.sum(), 1.0))
+
+    # Seen vs. Unseen creator generalisation breakdown + slice coverage (audit only).
     train_creators = set(train_df["creator_id"].astype(str).unique())
     test_creator_ids = test_df["creator_id"].astype(str).to_numpy()
     seen_mask = np.array([cid in train_creators for cid in test_creator_ids], dtype=bool)
@@ -226,6 +315,7 @@ def _train_and_select_for_target(
         "seen_post_metrics": compute_regression_metrics(y_test[seen_mask], t_pt[seen_mask]) if seen_mask.any() else None,
         "unseen_post_metrics": compute_regression_metrics(y_test[unseen_mask], t_pt[unseen_mask]) if unseen_mask.any() else None,
     }
+    slice_coverage = evaluate_slice_coverage(test_df, y_test, t_lo, t_hi, train_creators)
 
     llm_baseline: dict[str, Any] | None = None
     llm_preds_df: pd.DataFrame | None = None
@@ -257,7 +347,6 @@ def _train_and_select_for_target(
             "n_samples": 0,
         }
 
-    # Sample test predictions CSV rows for inspection & UI plots.
     sample_preds = pd.DataFrame(
         {
             "creator_id": test_df["creator_id"].values,
@@ -279,6 +368,8 @@ def _train_and_select_for_target(
         "test_candidates": test_model_comparison,
         "test_metrics": test_metrics,
         "interval_coverage": interval_eval,
+        "slice_coverage": slice_coverage,
+        "sum_actual_over_pred_p50": round(total_actual_over_pred, 3),
         "generalisation": generalisation,
         "baseline_recent_average": baseline_avg_metrics,
         "improvement_vs_recent_avg_pct": {
@@ -321,6 +412,40 @@ def train_influencer_intel(
         run_llm_baseline=False,
     )
 
+    # Preserve existing Gemini Baseline B report when retraining without re-calling LLM API.
+    if not run_llm_baseline:
+        prev_eval_path = models_dir / "evaluation_report.json"
+        if not prev_eval_path.exists():
+            prev_eval_path = models_dir / "baseline_snapshot.json"
+        if prev_eval_path.exists():
+            try:
+                prev_eval = json.loads(prev_eval_path.read_text(encoding="utf-8"))
+                prev_llm = prev_eval.get("views", {}).get("baseline_llm")
+                if prev_llm and prev_llm.get("status") == "executed":
+                    llm_csv = models_dir / "baseline_llm_predictions.csv"
+                    if llm_csv.exists():
+                        llm_df = pd.read_csv(llm_csv)
+                        v_pred_df = views_res["test_predictions_df"].copy()
+                        v_pred_df["actual_round"] = np.round(v_pred_df["actual"].astype(float), 1)
+                        llm_df["actual_round"] = np.round(llm_df["actual_views"].astype(float), 1)
+                        merged = llm_df.merge(
+                            v_pred_df[["creator_id", "post_date", "actual_round", "predicted"]],
+                            on=["creator_id", "post_date", "actual_round"],
+                            how="inner",
+                        )
+                        if len(merged) == len(llm_df):
+                            views_res["baseline_llm"] = {
+                                **prev_llm,
+                                "trained_model_metrics_same_subset": compute_regression_metrics(
+                                    merged["actual_views"].to_numpy(dtype=float),
+                                    merged["predicted"].to_numpy(dtype=float),
+                                ),
+                            }
+                            merged["ml_pred_views"] = merged["predicted"]
+                            merged.drop(columns=["predicted", "actual_round"]).to_csv(llm_csv, index=False)
+            except Exception:
+                pass
+
     model_version = datetime.now(timezone.utc).strftime("intel-%Y%m%d-%H%M")
     joblib.dump(views_res["best_pipeline"], models_dir / "views_model.joblib")
     joblib.dump(eng_res["best_pipeline"], models_dir / "engagement_model.joblib")
@@ -340,12 +465,13 @@ def train_influencer_intel(
             "views": views_res["best_model_name"],
             "engagement": eng_res["best_model_name"],
         },
-        "target_transform": "log1p / expm1",
+        "target_transform": "log1p / expm1 (median / P50 estimate)",
         "split_info": split_info,
         "calibration": {
             "views": views_res["calibration"],
             "engagement": eng_res["calibration"],
         },
+        "feature_ranges": _compute_training_feature_ranges(train_df),
     }
     (models_dir / "model_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
@@ -359,6 +485,8 @@ def train_influencer_intel(
             "test_candidates": views_res["test_candidates"],
             "test_metrics": views_res["test_metrics"],
             "interval_coverage": views_res["interval_coverage"],
+            "slice_coverage": views_res["slice_coverage"],
+            "sum_actual_over_pred_p50": views_res["sum_actual_over_pred_p50"],
             "generalisation": views_res["generalisation"],
             "baseline_recent_average": views_res["baseline_recent_average"],
             "improvement_vs_recent_avg_pct": views_res["improvement_vs_recent_avg_pct"],
@@ -371,6 +499,8 @@ def train_influencer_intel(
             "test_candidates": eng_res["test_candidates"],
             "test_metrics": eng_res["test_metrics"],
             "interval_coverage": eng_res["interval_coverage"],
+            "slice_coverage": eng_res["slice_coverage"],
+            "sum_actual_over_pred_p50": eng_res["sum_actual_over_pred_p50"],
             "generalisation": eng_res["generalisation"],
             "baseline_recent_average": eng_res["baseline_recent_average"],
             "improvement_vs_recent_avg_pct": eng_res["improvement_vs_recent_avg_pct"],
@@ -379,7 +509,7 @@ def train_influencer_intel(
         "limitations": [
             "`follower_count` is a collection-time subscriber snapshot rather than historical per-post count.",
             "Public YouTube Data API v3 omits shares, so engagement = likes + comments.",
-            "Extreme viral outliers can inflate original-scale RMSE even when log-scale ranking improves.",
+            "Point estimates represent typical-post (P50 / median) outcomes via expm1(log1p); naive Duan smearing over-corrects on viral tails, so total actual reach can exceed summed P50 estimates during viral weeks.",
             "Model predictions reflect organic historical uploads; paid/sponsored integrations may differ.",
         ],
     }

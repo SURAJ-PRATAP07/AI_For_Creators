@@ -156,17 +156,74 @@ with col_r:
     fig_o.update_layout(height=360, title=f"Expected {plan['objective'].title()} with 80% Intervals", yaxis_title=plan["objective"].title())
     st.plotly_chart(fig_o, use_container_width=True)
 
-st.subheader("Selected Creator Plan & Selection Rationale")
+st.subheader("Selected Creator Plan & Campaign Verdicts")
+all_scored_df = pd.DataFrame(active.get("scored_creators", []))
+scored_lookup = {c["creator_id"]: c for c in active.get("scored_creators", [])}
+
+# Enrich selected rows with verdict & decision metrics (backwards-compatible with older SQLite runs).
+for col, fn in (
+    ("verdict", lambda cid: scored_lookup.get(cid, {}).get("verdict", "CONSIDER")),
+    ("reliability_label", lambda cid: scored_lookup.get(cid, {}).get("reliability_label", "MODERATE")),
+    ("cpm_1k_views", lambda cid: scored_lookup.get(cid, {}).get("cost_per_1k_expected_views", 0.0)),
+    ("conservative_views_p10", lambda cid: scored_lookup.get(cid, {}).get("conservative_views_p10", 0.0)),
+    ("engagement_quality_pct", lambda cid: scored_lookup.get(cid, {}).get("engagement_quality_pct", 0.0)),
+):
+    sel_df[col] = [fn(cid) for cid in sel_df["creator_id"]]
+
+max_share_pct = (sel_df["total_spend_inr"].max() / max(plan["total_spend_inr"], 1) * 100.0) if not sel_df.empty else 0.0
+tot_cons_v = float(totals.get("rss_views_low_80", totals.get("views_low_80", 0)))
+avg_cpm = float(plan["total_spend_inr"] / max(totals.get("predicted_views", 1) / 1_000.0, 0.001))
+
+vc1, vc2, vc3, vc4 = st.columns(4)
+vc1.metric("Blended CPM (Est.)", f"{format_inr(avg_cpm)} / 1K", "SIMULATED fee / P50 views")
+vc2.metric("Conservative Reach (P10)", format_compact(tot_cons_v), "RSS lower 80% bound")
+vc3.metric("Top-Creator Share", f"{max_share_pct:.1f}%", "Concentration risk check")
+if not all_scored_df.empty and "verdict" in all_scored_df.columns:
+    v_counts = all_scored_df["verdict"].value_counts().to_dict()
+    vc4.metric(
+        "Verdict Pool",
+        f"{v_counts.get('RECOMMENDED', 0)} REC",
+        f"{v_counts.get('CONSIDER', 0)} Consider · {v_counts.get('NOT RECOMMENDED', 0)} Not Rec",
+    )
+else:
+    vc4.metric("Verdict Pool", f"{len(sel_df)} Selected", "Re-run to compute tiers")
+
 st.dataframe(
     sel_df[[
-        "creator_id", "content_category", "sponsored_posts", "unit_price_inr",
-        "total_spend_inr", "price_source", "predicted_views", "predicted_engagement",
-        "brand_relevance_score", "audit_risk_score", "recommendation_confidence",
-        "agent_conflict", "selection_rationale",
+        "creator_id", "verdict", "content_category", "sponsored_posts",
+        "total_spend_inr", "cpm_1k_views", "predicted_views", "conservative_views_p10",
+        "predicted_engagement", "engagement_quality_pct", "brand_relevance_score",
+        "audit_risk_score", "reliability_label", "selection_rationale",
     ]],
     use_container_width=True,
     hide_index=True,
 )
+st.caption("Predictions show **P50 (typical post)** estimates; **P10–P90** intervals come from Mondrian volatility-bucketed split-conformal calibration. Verdicts are deterministic engine outputs — never invented by Gemini.")
+
+if not all_scored_df.empty and "verdict" in all_scored_df.columns:
+    with st.expander("All Evaluated Creators — RECOMMENDED / CONSIDER / NOT RECOMMENDED Breakdown"):
+        v_filter = st.multiselect(
+            "Filter by verdict",
+            ["RECOMMENDED", "CONSIDER", "NOT RECOMMENDED"],
+            default=["RECOMMENDED", "CONSIDER", "NOT RECOMMENDED"],
+        )
+        view_df = all_scored_df[all_scored_df["verdict"].isin(v_filter)].copy()
+        if "verdict_reasons" in view_df.columns:
+            view_df["verdict_summary"] = view_df["verdict_reasons"].apply(
+                lambda x: " | ".join(x) if isinstance(x, list) else str(x or "")
+            )
+        else:
+            view_df["verdict_summary"] = ""
+        show_cols = [
+            c for c in [
+                "creator_id", "verdict", "content_category", "estimated_price_inr",
+                "cost_per_1k_expected_views", "predicted_views", "conservative_views_p10",
+                "engagement_quality_pct", "brand_relevance_score", "audit_risk_score",
+                "reliability_label", "composite_score", "verdict_summary",
+            ]
+            if c in view_df.columns
+        ]
+        st.dataframe(view_df[show_cols], use_container_width=True, hide_index=True)
 
 with st.expander("Excluded Creators Summary & Pricing Disclaimer"):
     ex = plan.get("excluded_summary", {})

@@ -1,6 +1,6 @@
 {
-  "model_version": "intel-20261230-1345",
-  "trained_at_utc": "2026-12-30T13:45:22.670309+00:00",
+  "model_version": "intel-20261230-1414",
+  "trained_at_utc": "2026-12-30T14:14:44.402242+00:00",
   "feature_columns": [
     "prior_post_count",
     "fmt_prior_post_count",
@@ -72,10 +72,10 @@
     "content_format"
   ],
   "selected_models": {
-    "views": "random_forest",
-    "engagement": "random_forest"
+    "views": "rf_hgb_l1_ensemble",
+    "engagement": "rf_hgb_l1_ensemble"
   },
-  "target_transform": "log1p / expm1",
+  "target_transform": "log1p / expm1 (median / P50 estimate)",
   "split_info": {
     "train_range": "2022-12-17T17:00:00+00:00 -> 2026-10-30T14:00:00+00:00",
     "val_range": "2026-10-30T15:00:00+00:00 -> 2026-11-17T08:00:00+00:00",
@@ -87,19 +87,80 @@
   "calibration": {
     "views": {
       "nominal_coverage": 0.8,
-      "method": "asymmetric_split_conformal_log1p",
-      "q_low_log": -1.4624106678435045,
-      "q_high_log": 1.589152523892765,
-      "q_abs_symmetric_log": 1.504260517460438,
-      "val_residual_count": 268
+      "method": "mondrian_volatility_split_conformal_log1p",
+      "volatility_feature": "recent_cv_views",
+      "volatility_threshold": 0.7718335625714114,
+      "q_low_log": -1.3575026513092696,
+      "q_high_log": 1.648635425059492,
+      "q_abs_symmetric_log": 1.4594696156731166,
+      "val_residual_count": 268,
+      "low_volatility_bucket": {
+        "q_low_log": -1.0545715067600383,
+        "q_high_log": 1.4266406366065083,
+        "val_residual_count": 134
+      },
+      "high_volatility_bucket": {
+        "q_low_log": -1.4905771516090187,
+        "q_high_log": 1.8863409590090314,
+        "val_residual_count": 134
+      }
     },
     "engagement": {
       "nominal_coverage": 0.8,
-      "method": "asymmetric_split_conformal_log1p",
-      "q_low_log": -1.5805914910897871,
-      "q_high_log": 1.3555002486197572,
-      "q_abs_symmetric_log": 1.4695053288619697,
-      "val_residual_count": 268
+      "method": "mondrian_volatility_split_conformal_log1p",
+      "volatility_feature": "recent_cv_views",
+      "volatility_threshold": 0.7718335625714114,
+      "q_low_log": -1.472630344660678,
+      "q_high_log": 1.3765314271575744,
+      "q_abs_symmetric_log": 1.4257578887185263,
+      "val_residual_count": 268,
+      "low_volatility_bucket": {
+        "q_low_log": -1.1912966658883746,
+        "q_high_log": 1.2948983441926438,
+        "val_residual_count": 134
+      },
+      "high_volatility_bucket": {
+        "q_low_log": -1.7687626533794099,
+        "q_high_log": 1.6545461142313942,
+        "val_residual_count": 134
+      }
+    }
+  },
+  "feature_ranges": {
+    "rolling_10_median_views": {
+      "p01": 611.5,
+      "p50": 22690.75,
+      "p99": 8425548.0
+    },
+    "rolling_5_median_views": {
+      "p01": 537.0,
+      "p50": 22552.5,
+      "p99": 8486681.62
+    },
+    "rolling_10_median_engagement": {
+      "p01": 3.5,
+      "p50": 490.25,
+      "p99": 165607.0
+    },
+    "rolling_5_mean_engagement_rate": {
+      "p01": 0.0012,
+      "p50": 0.0262,
+      "p99": 0.0831
+    },
+    "recent_cv_views": {
+      "p01": 0.0,
+      "p50": 0.7511,
+      "p99": 2.1879
+    },
+    "lag1_to_med5_views_ratio": {
+      "p01": 0.0662,
+      "p50": 1.0,
+      "p99": 20.0
+    },
+    "days_since_prev_post": {
+      "p01": 0.0,
+      "p50": 3.8333,
+      "p99": 99.3021
     }
   }
 }

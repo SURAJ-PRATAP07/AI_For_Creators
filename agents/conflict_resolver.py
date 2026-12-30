@@ -74,6 +74,16 @@ class ScoredCreator:
     ineligibility_reason: str
     rationale: str
 
+    # Deterministic Campaign Verdict & Decision Metrics (appended with defaults for compatibility)
+    verdict: str = "CONSIDER"          # "RECOMMENDED" | "CONSIDER" | "NOT RECOMMENDED"
+    verdict_reasons: list[str] | None = None
+    cost_per_1k_expected_views: float = 0.0
+    conservative_views_p10: float = 0.0
+    conservative_engagement_p10: float = 0.0
+    engagement_quality_pct: float = 0.0
+    reliability_label: str = "MODERATE"
+    shift_flag: bool = False
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
@@ -232,10 +242,58 @@ class ConflictResolverEngine:
             eligible = len(ineligible_reasons) == 0
             ineligible_text = "; ".join(ineligible_reasons) if not eligible else ""
 
+            # Decision-support metrics derived strictly from ML outputs & simulated fees.
+            cpm_1k_views = float(price_inr / max(pred.predicted_views / 1_000.0, 0.001))
+            eng_quality_pct = float(pred.predicted_engagement / max(pred.predicted_views, 1.0) * 100.0)
+            rel_label = str(getattr(pred, "reliability_label", "MODERATE"))
+            shift_flg = bool(getattr(pred, "shift_flag", False))
+
+            # Deterministic Campaign Verdict (zero LLM invention).
+            v_reasons: list[str] = []
+            if not eligible:
+                verdict = "NOT RECOMMENDED"
+                v_reasons.append(ineligible_text)
+            elif audit.audit_risk_score >= 65.0:
+                verdict = "NOT RECOMMENDED"
+                v_reasons.append(f"Elevated audit risk signal ({audit.audit_risk_score:.0f}/100)")
+            elif audit.brand_relevance_score < 25.0:
+                verdict = "NOT RECOMMENDED"
+                v_reasons.append(f"Low brand-content relevance ({audit.brand_relevance_score:.0f}/100)")
+            elif audit.data_sufficiency == "insufficient" or rel_label == "INSUFFICIENT_DATA":
+                verdict = "NOT RECOMMENDED"
+                v_reasons.append("Insufficient historical posts for reliable forecasting")
+            elif (
+                audit.audit_risk_score < 45.0
+                and audit.brand_relevance_score >= 45.0
+                and composite >= 45.0
+                and not agent_conflict
+                and not shift_flg
+                and rel_label in ("HIGH", "MODERATE")
+            ):
+                verdict = "RECOMMENDED"
+                v_reasons.append(f"Strong fit (relevance {audit.brand_relevance_score:.0f}/100, composite {composite:.1f}/100)")
+                v_reasons.append(f"Low-moderate risk ({audit.audit_risk_score:.0f}/100) & {rel_label.lower()} forecast reliability")
+                v_reasons.append(f"Est. ₹{cpm_1k_views:,.0f} per 1K expected views (P10 reach: {pred.views_low_80:,.0f})")
+            else:
+                verdict = "CONSIDER"
+                if agent_conflict:
+                    v_reasons.append(conflict_reason)
+                if audit.audit_risk_score >= 45.0:
+                    v_reasons.append(f"Moderate audit risk ({audit.audit_risk_score:.0f}/100) — review flags")
+                if audit.brand_relevance_score < 45.0:
+                    v_reasons.append(f"Moderate brand fit ({audit.brand_relevance_score:.0f}/100)")
+                if shift_flg:
+                    v_reasons.append("Recent metrics fall outside training-range P01–P99 bounds")
+                if rel_label == "LOW":
+                    v_reasons.append("Wide prediction interval or shorter post history")
+                if not v_reasons:
+                    v_reasons.append(f"Balanced option (composite {composite:.1f}/100, ₹{cpm_1k_views:,.0f}/1K views)")
+
             rationale = (
-                f"Composite {composite:.1f}/100 | {objective.title()}/₹1L: {raw_val_per_lakh[idx]:,.0f} | "
+                f"[{verdict}] Composite {composite:.1f}/100 | {objective.title()}/₹1L: {raw_val_per_lakh[idx]:,.0f} | "
+                f"Est. CPM: ₹{cpm_1k_views:,.0f} | P10 Views: {pred.views_low_80:,.0f} | "
                 f"Trend: {trend_score:.0f} ({momentum_label}) | Relevance: {audit.brand_relevance_score:.0f} | "
-                f"Audit risk: {audit.audit_risk_score:.0f} | Confidence: {rec_conf}."
+                f"Risk: {audit.audit_risk_score:.0f} | Reliability: {rel_label}."
             )
             if agent_conflict:
                 rationale += f" Conflict note: {conflict_reason}."
@@ -273,6 +331,14 @@ class ConflictResolverEngine:
                     eligible=eligible,
                     ineligibility_reason=ineligible_text,
                     rationale=rationale,
+                    verdict=verdict,
+                    verdict_reasons=v_reasons,
+                    cost_per_1k_expected_views=round(cpm_1k_views, 1),
+                    conservative_views_p10=pred.views_low_80,
+                    conservative_engagement_p10=pred.eng_low_80,
+                    engagement_quality_pct=round(eng_quality_pct, 2),
+                    reliability_label=rel_label,
+                    shift_flag=shift_flg,
                 )
             )
 

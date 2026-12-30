@@ -1,10 +1,8 @@
-> Figures below predate the privacy and maturity fixes. See README for current results.
-
 # Influencer Intel — Model Methodology & Evaluation Report
 
-**Model Version:** `intel-20261229-0532`  
-**Trained On:** 2,739 real public YouTube posts across 58 anonymised creators (`CR_001`–`CR_058`).  
-**Sources:** YouTube Data API v3 (`docs/data_sources.md`).
+**Model Version:** `intel-20261230-0325` *(unified `main` + `proof-before-spend`)*  
+**Trained On:** `1,862` mature real public YouTube posts (`>= 30 days old` at collection) across `56` anonymised creators (`CR_001`–`CR_058`, 2 channels had only immature posts).  
+**Privacy & Leakage Controls:** `follower_count` and `views_to_followers_ratio_lag` removed from ML features to eliminate snapshot-subscriber leakage (`32` strictly pre-publication features remain).
 
 ---
 
@@ -12,75 +10,63 @@
 
 | Split | Date Range (UTC) | Rows |
 |-------|------------------|------|
-| **Train** (70%) | `2022-12-17` → `2026-12-01` | 1,876 |
-| **Validation** (15%) | `2026-12-01` → `2026-12-15` | 402 |
-| **Test** (15%, unseen) | `2026-12-15` → `2026-12-29` | 403 |
+| **Train** (70%) | `2022-12-17` → `2026-10-30` | 1,264 |
+| **Validation** (15%) | `2026-10-30` → `2026-11-17` | 268 |
+| **Test** (15%, unseen) | `2026-11-17` → `2026-11-28` | 274 |
 
-*(First post per creator excluded from evaluation rows so every post has `prior_post_count >= 1`.)*
-
-Every lagged/rolling statistic uses `.shift(1)` inside each creator group (and `(creator_id, content_format)` for format-specific Shorts vs. long-form histories). Verified by automated future-target perturbation test (`tests/test_phase1_leakage.py`).
-
----
-
-## 2. Target Transform, Features & Model Selection
-
-- **Targets:** `log1p(views)` and `log1p(engagement)` (`likes + comments`), inverted with `expm1` at inference.
-- **Features:** 34 strictly pre-publication features (32 numeric + 2 categorical: `content_category`, `content_format`). Key domain addition: format-specific rolling histories (`short` median = 25,454 views vs. `video` median = 69,084 views).
-- **Selection Rule:** Lowest chronological **validation** `RMSE (log1p)`. Test set was never used for model selection or calibration.
-
-### Validation Comparison (`RMSE log1p`)
+### Validation Comparison (`RMSE log1p` — Selection Criterion)
 
 | Candidate Model | Views Val `RMSE log1p` | Engagement Val `RMSE log1p` |
 |-----------------|------------------------|-----------------------------|
-| `random_forest` *(selected)* | **1.2392** | **1.2374** |
-| `lightgbm` | 1.2526 | 1.2761 |
-| `xgboost` | 1.2569 | 1.2669 |
+| `random_forest` *(selected)* | **1.2472** | **1.2800** |
+| `lightgbm` | 1.3187 | 1.3652 |
+| `xgboost` | 1.3361 | 1.4459 |
 
 ---
 
-## 3. Unseen Chronological Test Results (`n = 403`)
+## 2. Unseen Chronological Test Results (`n = 274`)
 
-### Test 1 & Test 2 — Model vs. Baseline A (Creator Recent 5-Post Average)
+### Test 1 & Test 2A — Trained ML vs. Baseline A (Recent 5-Post Average)
 
-| Target | Metric | Trained Model (`random_forest`) | Baseline A (Recent Avg) | Change |
-|--------|--------|----------------------------------|-------------------------|--------|
-| **Views** | `RMSE log1p` | **1.2425** | 1.3388 | **+7.19%** |
-| **Views** | `MAE` (views) | 208,957.63 | 205,900.13 | -1.48% |
-| **Views** | `RMSE` (views) | 578,663.07 | 460,419.36 | -25.68% |
-| **Views** | `R²` | **0.4623** | — | — |
-| **Engagement** | `MAE` (eng.) | **4,259.63** | 4,839.24 | **+11.98%** |
-| **Engagement** | `RMSE log1p` | **1.1130** | 1.2379 | **+10.09%** |
-| **Engagement** | `RMSE` (eng.) | 13,744.45 | 11,759.97 | -16.88% |
-| **Engagement** | `R²` | -0.1610 | — | — |
+| Target | Metric | Trained ML (`random_forest`) | Baseline A (Recent Avg) | Change |
+|--------|--------|------------------------------|-------------------------|--------|
+| **Views** | `MAE` (views) | **396,452.54** | 511,678.00 | **+22.52%** |
+| **Views** | `RMSE` (views) | **1,490,292.68** | 1,562,226.50 | **+4.60%** |
+| **Views** | `RMSE log1p` | **1.2342** | 1.5208 | **+18.85%** |
+| **Views** | `R²` | **0.5773** | — | — |
+| **Engagement** | `MAE` (eng.) | **7,313.53** | 8,386.96 | **+12.80%** |
+| **Engagement** | `RMSE` (eng.) | 32,142.58 | 31,312.43 | -2.65% |
+| **Engagement** | `RMSE log1p` | **1.3635** | 1.5062 | **+9.47%** |
+| **Engagement** | `R²` | **0.3945** | — | — |
 
-### Test 2B — Baseline B: Trained ML vs. Gemini (`gemini-3.5-flash-lite`) vs. Recent Avg (`n = 25` identical unseen test posts)
+### Test 2B — Baseline B: Random Subset vs. Gemini (`gemini-3.5-flash-lite`, `n = 18` parsed / `7` parse failures)
 
-| Predictor (`n = 25`, identical pre-pub info) | MAE (views) | RMSE (views) | Median AE | R² | RMSE `log1p` |
-|----------------------------------------------|-------------|--------------|-----------|----|--------------|
-| **Trained ML (`random_forest`)** | **108,397.99** | **179,238.04** | **23,266.13** | **0.5452** | **0.9438** |
-| Baseline B (`gemini-3.5-flash-lite`, 0 parse fails) | 134,213.52 | 208,109.76 | 38,103.00 | 0.3868 | 1.0509 |
-| Baseline A (Recent 5-Post Average) | 138,544.67 | 233,697.38 | 35,395.60 | 0.2268 | 1.1029 |
+| Predictor (`n = 18`, random seed `42`, all `32` features) | MAE (views) | Median AE | R² | RMSE `log1p` |
+|-----------------------------------------------------------|-------------|-----------|----|--------------|
+| **Trained ML (`random_forest`)** | 1,186,409.01 | 54,250.18 | **0.5440** | 1.1886 |
+| Baseline B (`gemini-3.5-flash-lite`) | **632,786.44** | **35,422.50** | 0.1859 | **0.7465** |
+| Baseline A (Recent 5-Post Avg) | 1,055,299.04 | 92,359.10 | 0.6251 | 1.3387 |
 
-*Trained ML outperformed Gemini (`+19.2%` lower MAE, `+13.9%` lower RMSE, `+0.158` higher R², `+10.2%` lower `RMSE log1p`) and Recent Avg (`+21.8%` lower MAE, `+23.3%` lower RMSE, `+0.318` higher R²).*
+*Honest note: Giving the LLM all 32 features yielded 7 JSON parse failures; on the 18 parsed rows Gemini had lower MAE/log-RMSE while `random_forest` achieved far higher `R²` (`0.544` vs `0.186`). Small random subsets with viral outliers carry high variance — full-set comparison (`n = 274`) above is the most reliable indicator.*
 
 ### Test 3 — 80% Prediction Interval Calibration (Split-Conformal on Val Residuals)
 
-| Target | Nominal | Empirical Test Coverage | Calibration Error | Test Posts (`n`) |
-|--------|---------|-------------------------|-------------------|------------------|
-| **Views** | 80.0% | **80.9%** | **+0.9%** | 403 |
-| **Engagement** | 80.0% | **83.1%** | **+3.1%** | 403 |
-
-### Top 5 Features
-
-- **Views:** `rolling_10_median_views` (45.9%), `fmt_rolling_5_median_views` (14.9%), `rolling_10_median_engagement` (10.5%), `rolling_5_median_views` (5.7%), `fmt_rolling_5_mean_views` (2.0%).
-- **Engagement:** `rolling_10_median_engagement` (63.5%), `lag_1_engagement` (10.2%), `fmt_rolling_5_mean_engagement` (3.1%), `lag_1_likes` (2.3%), `rolling_5_mean_engagement` (1.7%).
+| Target | Nominal | Empirical Test Coverage | Error | `n` |
+|--------|---------|-------------------------|-------|-----|
+| **Views** | 80.0% | **78.8%** | **-1.2%** | 274 |
+| **Engagement** | 80.0% | **76.6%** | **-3.4%** | 274 |
 
 ---
 
-## 4. Honest Limitations
+## 3. Test 4 — 4-Window Rolling Time Machine Backtest (Equal `k = 5` Picks, View-Only `SIMULATED` Fees)
 
-1. `follower_count` is a collection-time subscriber snapshot rather than historical per-post subscriber count.
-2. Public YouTube Data API v3 omits `shares`, so engagement equals `likes + comments`.
-3. Heavy-tailed viral uploads (max 56.4M views vs. 35.6k median) penalise original-scale RMSE and engagement `R²`, even when log-scale ranking and MAE improve decisively.
-4. Predictions reflect historical organic posts; paid/sponsored brand integrations may perform differently.
-5. Baseline B (LLM predictor) was evaluated on a 25-post chronological test subset due to API call cost/latency; full-set metrics are reported for Trained ML and Baseline A (`n = 403`).
+| Cutoff Window | `model_rf` (`/₹1L`) | `model_hgb` (`/₹1L`) | `recent_average` (`/₹1L`) | `most_followed` (`/₹1L`) |
+|---------------|--------------------:|---------------------:|--------------------------:|-------------------------:|
+| `2026-10-13` → `2026-10-31` | **36,154** | 35,928 | 35,765 | 35,797 |
+| `2026-10-31` → `2026-11-13` | **22,203** | **22,203** | 20,046 | 21,452 |
+| `2026-11-13` → `2026-11-21` | **30,294** | 28,436 | 28,207 | 25,243 |
+| `2026-11-21` → `2026-11-29` | 30,154 | **33,284** | 29,079 | 27,865 |
+
+- **`model_rf` wins:** **4/4** vs. `most_followed` (avg **`+8.18%`** / ₹1L), **4/4** vs. `recent_average` (avg **`+5.74%`** / ₹1L).
+- **`model_hgb` wins:** **4/4** vs. `most_followed` (avg **`+8.99%`** / ₹1L), **4/4** vs. `recent_average` (avg **`+6.62%`** / ₹1L).
+- *Note: Consistent modest gains across 4 independent rolling windows under strict view-only simulated fees are far more credible than a single cherry-picked window.*

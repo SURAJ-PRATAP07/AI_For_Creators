@@ -1,20 +1,45 @@
 {
+  "summary": {
+    "windows_total": 4,
+    "rf_wins_vs_most_followed": 4,
+    "rf_avg_lift_vs_most_followed_pct": 8.18,
+    "rf_wins_vs_recent_avg": 4,
+    "rf_avg_lift_vs_recent_avg_pct": 5.74,
+    "hgb_wins_vs_most_followed": 4,
+    "hgb_avg_lift_vs_most_followed_pct": 8.99,
+    "hgb_wins_vs_recent_avg": 4,
+    "hgb_avg_lift_vs_recent_avg_pct": 6.62
+  },
   "folds": [
     {
       "cutoff": "2026-10-13",
       "window_end": "2026-10-31",
+      "budget_inr": 1000000,
+      "k_picks": 5,
       "strategies": {
-        "model": {
+        "model_rf": {
+          "picks": [
+            "CR_021",
+            "CR_057",
+            "CR_033",
+            "CR_052",
+            "CR_027"
+          ],
+          "spend_inr": 840000,
+          "engagement": 303694,
+          "per_lakh": 36154
+        },
+        "model_hgb": {
           "picks": [
             "CR_021",
             "CR_013",
             "CR_049",
-            "CR_052",
+            "CR_027",
             "CR_008"
           ],
-          "spend_inr": 935000,
-          "engagement": 336875,
-          "per_lakh": 36029
+          "spend_inr": 970000,
+          "engagement": 348498,
+          "per_lakh": 35928
         },
         "recent_average": {
           "picks": [
@@ -25,8 +50,8 @@
             "CR_049"
           ],
           "spend_inr": 925000,
-          "engagement": 330802,
-          "per_lakh": 35762
+          "engagement": 330822,
+          "per_lakh": 35765
         },
         "most_followed": {
           "picks": [
@@ -45,8 +70,22 @@
     {
       "cutoff": "2026-10-31",
       "window_end": "2026-11-13",
+      "budget_inr": 1000000,
+      "k_picks": 5,
       "strategies": {
-        "model": {
+        "model_rf": {
+          "picks": [
+            "CR_021",
+            "CR_013",
+            "CR_027",
+            "CR_052",
+            "CR_008"
+          ],
+          "spend_inr": 870000,
+          "engagement": 193169,
+          "per_lakh": 22203
+        },
+        "model_hgb": {
           "picks": [
             "CR_021",
             "CR_013",
@@ -55,8 +94,8 @@
             "CR_052"
           ],
           "spend_inr": 870000,
-          "engagement": 191842,
-          "per_lakh": 22051
+          "engagement": 193169,
+          "per_lakh": 22203
         },
         "recent_average": {
           "picks": [
@@ -79,16 +118,30 @@
             "CR_027"
           ],
           "spend_inr": 960000,
-          "engagement": 204608,
-          "per_lakh": 21313
+          "engagement": 205935,
+          "per_lakh": 21452
         }
       }
     },
     {
       "cutoff": "2026-11-13",
       "window_end": "2026-11-21",
+      "budget_inr": 1000000,
+      "k_picks": 5,
       "strategies": {
-        "model": {
+        "model_rf": {
+          "picks": [
+            "CR_021",
+            "CR_013",
+            "CR_027",
+            "CR_052",
+            "CR_008"
+          ],
+          "spend_inr": 875000,
+          "engagement": 265071,
+          "per_lakh": 30294
+        },
+        "model_hgb": {
           "picks": [
             "CR_021",
             "CR_013",
@@ -121,16 +174,30 @@
             "CR_038"
           ],
           "spend_inr": 995000,
-          "engagement": 251829,
-          "per_lakh": 25309
+          "engagement": 251171,
+          "per_lakh": 25243
         }
       }
     },
     {
       "cutoff": "2026-11-21",
-      "window_end": "2026-11-28",
+      "window_end": "2026-11-29",
+      "budget_inr": 1000000,
+      "k_picks": 5,
       "strategies": {
-        "model": {
+        "model_rf": {
+          "picks": [
+            "CR_021",
+            "CR_013",
+            "CR_041",
+            "CR_027",
+            "CR_037"
+          ],
+          "spend_inr": 960000,
+          "engagement": 289475,
+          "per_lakh": 30154
+        },
+        "model_hgb": {
           "picks": [
             "CR_021",
             "CR_013",
@@ -169,5 +236,5 @@
       }
     }
   ],
-  "note": "5 picks per strategy, SIMULATED fees. Candidates are creators who posted in the window. Engagement counts were recorded at collection, not at the cutoff."
+  "note": "Equal k=5 picks per strategy under identical pre-cutoff SIMULATED fees. Candidates are creators active in the window. Engagement counts reflect totals recorded at collection time (mature posts >= 30 days old)."
 }

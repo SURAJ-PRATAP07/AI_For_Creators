@@ -459,7 +459,8 @@ Modules communicate via typed Python `dataclass` objects / validated dictionarie
 - [x] **PHASE 6 — Testing & Repository Readiness** *(local verification & GitHub push complete; cloud deploy click pending user)*
   - [x] Automated leakage, ML, agent, optimiser, parser, copilot & SQLite tests (16/16 passed)
   - [x] Syntax-check & live Streamlit HTTP smoke test verified
-  - [x] Complete `docs/system_architecture.md` & deployment-ready `README.md`
+  - [x] Complete `docs/system_architecture.md`, `docs/data_sources.md`, `docs/model_methodology.md` & deployment-ready `README.md`
+  - [x] Merged & hardened `proof-before-spend` branch (`utils/privacy.py` with expanded domain allowlist, `follower_count` leakage removal, `ml/time_machine.py` 4-window equal-k backtest winning **4/4** vs. both baselines, `optimisation/breaking_points.py` with active constraint forwarding & replacement creator reporting, `pages/6_Time_Machine.py` CSV-safe SaaS UI, `Home.py` & `pages/5_Model_Evaluation.py` aligned to 4-fold schema, **19/19 pytest** + **7/7 Streamlit AppTest** passing)
   - [ ] Connect & deploy on Streamlit Community Cloud + verify live URL (user click)
 - [ ] **PHASE 7 — Hackathon Submission**
   - [x] Documented GitHub repository (`https://github.com/SURAJ-PRATAP07/AI_For_Creators`)

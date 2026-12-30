@@ -111,13 +111,41 @@ with tab_t3:
         st.plotly_chart(fig_c, use_container_width=True)
 
 with tab_t4:
-    st.subheader("Test 4 — Historical Campaign Allocation Backtest (₹10,00,000 Budget)")
-    if not bt:
+    st.subheader("Test 4 — Rolling Time Machine Backtest (Equal k=5 Picks)")
+    if not bt or not bt.get("folds"):
         st.warning("Run `python scripts/phase4_backtest.py` to generate backtest report.")
     else:
-        rows = [{"cutoff": f["cutoff"], "strategy": n, **{k: v for k, v in x.items() if k != "picks"}}
-                for f in bt["folds"] for n, x in f["strategies"].items()]
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        bt_sum = bt.get("summary") or {}
+        if bt_sum:
+            b1, b2, b3, b4 = st.columns(4)
+            b1.metric("Windows Tested", f"{bt_sum['windows_total']}", "Rolling past-only cutoffs")
+            b2.metric("RF Wins vs. Most-Followed", f"{bt_sum['rf_wins_vs_most_followed']}/{bt_sum['windows_total']}", f"Avg {bt_sum['rf_avg_lift_vs_most_followed_pct']:+.1f}% / ₹1L")
+            b3.metric("RF Wins vs. Recent Avg", f"{bt_sum['rf_wins_vs_recent_avg']}/{bt_sum['windows_total']}", f"Avg {bt_sum['rf_avg_lift_vs_recent_avg_pct']:+.1f}% / ₹1L")
+            b4.metric("HGB Wins vs. Most-Followed", f"{bt_sum['hgb_wins_vs_most_followed']}/{bt_sum['windows_total']}", f"Avg {bt_sum['hgb_avg_lift_vs_most_followed_pct']:+.1f}% / ₹1L")
+
+        rows = [
+            {"cutoff": f["cutoff"], "window_end": f["window_end"], "strategy": n, **{k: v for k, v in x.items() if k != "picks"}}
+            for f in bt["folds"]
+            for n, x in f["strategies"].items()
+        ]
+        bt_df = pd.DataFrame(rows)
+        fig_bt = px.bar(
+            bt_df,
+            x="cutoff",
+            y="per_lakh",
+            color="strategy",
+            barmode="group",
+            color_discrete_map={
+                "model_rf": "#0D9488",
+                "model_hgb": "#2563EB",
+                "recent_average": "#F59E0B",
+                "most_followed": "#94A3B8",
+            },
+            title="Realised Engagement per ₹1 Lakh Across 4 Unseen Rolling Windows",
+        )
+        fig_bt.update_layout(height=360, xaxis_title="Cutoff Date", yaxis_title="Engagement / ₹1 Lakh")
+        st.plotly_chart(fig_bt, use_container_width=True)
+        st.dataframe(bt_df, use_container_width=True, hide_index=True)
         st.caption(bt["note"])
 
 with tab_lim:

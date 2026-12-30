@@ -55,15 +55,29 @@ with c2:
 with c3:
     llm_b = ev.get("views", {}).get("baseline_llm", {})
     if llm_b.get("status") == "executed":
-        ml_mae = llm_b["trained_model_metrics_same_subset"]["mae"]
-        gem_mae = llm_b["metrics_on_subset"]["mae"]
-        gain = (gem_mae - ml_mae) / gem_mae * 100.0
-        st.metric("ML vs. Gemini", f"+{gain:.1f}%", "Lower MAE")
+        ml_r2 = llm_b["trained_model_metrics_same_subset"]["r2"]
+        gem_r2 = llm_b["metrics_on_subset"]["r2"]
+        n_sub = llm_b["metrics_on_subset"]["n_samples"]
+        st.metric(
+            f"ML vs. Gemini R²",
+            f"{ml_r2:.2f} vs {gem_r2:.2f}",
+            f"n={n_sub} random test subset",
+        )
     else:
         st.metric("ML vs. Gemini", "Pending Key", "Add key in Secrets")
 with c4:
-    lift = bt.get("comparison", {}).get("realised_engagement_per_lakh_lift_pct")
-    st.metric("Backtest Lift", f"+{lift:.1f}%" if lift is not None else "N/A", "Eng / ₹1L vs. top-followed")
+    bt_sum = bt.get("summary") or {}
+    if bt_sum.get("windows_total"):
+        st.metric(
+            "Time Machine Wins",
+            f"{bt_sum['rf_wins_vs_most_followed']}/{bt_sum['windows_total']}",
+            f"Avg {bt_sum['rf_avg_lift_vs_most_followed_pct']:+.1f}% vs. top-followed",
+        )
+    elif bt.get("comparison", {}).get("realised_engagement_per_lakh_lift_pct") is not None:
+        lift = bt["comparison"]["realised_engagement_per_lakh_lift_pct"]
+        st.metric("Backtest Lift", f"+{lift:.1f}%", "Eng / ₹1L vs. top-followed")
+    else:
+        st.metric("Backtest Lift", "N/A", "Run phase4_backtest.py")
 
 st.divider()
 

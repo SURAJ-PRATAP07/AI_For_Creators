@@ -14,14 +14,24 @@
 2. **`shares` is unavailable:** The public API does not return video share counts (`shares` is `null`); `engagement_rate` is defined strictly as `(likes + comments) / max(views, 1)`.
 3. **Hidden metrics:** Channels hiding subscriber counts or videos without public `viewCount` are excluded transparently and counted in `data/processed/eda_summary.json`.
 
-## 2. Simulated Component: Creator Sponsorship Pricing
+## 2. Privacy & Maturity Filtering (`utils/privacy.py`)
+
+Before persisting processed datasets, `utils/privacy.py` applies:
+- **Maturity cutoff:** drops posts `< 30 days old` relative to `collected_at_utc` (`2,739` raw → **`1,862` mature posts**, **`56` creators**), preventing newly uploaded immature videos from distorting trend or ML evaluation.
+- **Timestamp flooring:** floors `post_date` to the hour.
+- **Irreversible post IDs:** hashes `post_id` using an ephemeral unsaved salt (`P` + 12 hex chars).
+- **Follower rounding:** rounds `follower_count` snapshot to 2 significant figures.
+- **Topic-only captions:** retains only domain-relevant lowercase tokens from our expanded `TOPICS` allowlist (preserving high-signal skincare/beauty/college/fitness/tech terms like `sunscreen`, `spf`, `niacinamide`, `serum`, `acne`, `dermatologist`, `matte`, `earbuds`, `protein` while stripping names/URLs/free text).
+
+## 3. Simulated Component: Creator Sponsorship Pricing
 
 - **File:** `data/processed/creator_prices_simulated.csv`
 - **Explicit Label:** Every row carries `price_source = "SIMULATED"`.
 - **Why Simulated:** Real creator sponsorship fee cards are private commercial contracts unavailable via public APIs.
-- **Documented Formula (INR per sponsored video integration):**
+- **Updated Documented Formula (INR per sponsored video integration — `utils/config.py`):**
   ```text
-  raw_fee = 15,000 + (0.55 × historical_median_views) + (65 × follower_count / 1,000)
+  raw_fee = 15,000 + (0.55 × historical_median_views) + (0 × follower_count / 1,000)
   estimated_price_inr = round_to_nearest_5000(clip(raw_fee, 20,000, 350,000))
   ```
-- During historical backtesting, `median_views` is computed strictly from posts **before** the test cutoff date to prevent leakage.
+  *Note: `follower_fee_per_1k_inr` was set to `0` on the `proof-before-spend` merge so pricing depends strictly on historical median views (no snapshot subscriber bias in backtest comparisons).*
+- During historical backtesting, `median_views` is computed strictly from posts **before** each cutoff date to prevent leakage.

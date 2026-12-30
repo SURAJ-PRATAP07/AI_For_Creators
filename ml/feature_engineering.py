@@ -16,7 +16,6 @@ from utils.validation import validate_chronological_split, validate_no_forbidden
 
 # Numeric & categorical features strictly available BEFORE a post goes live.
 NUMERIC_FEATURE_COLUMNS: list[str] = [
-    "follower_count",
     "prior_post_count",
     "fmt_prior_post_count",
     "lag_1_views",
@@ -31,7 +30,6 @@ NUMERIC_FEATURE_COLUMNS: list[str] = [
     "fmt_rolling_5_median_views",
     "recent_cv_views",
     "lag1_to_med5_views_ratio",
-    "views_to_followers_ratio_lag",
     "lag_1_likes",
     "lag_1_comments",
     "lag_1_engagement",

@@ -148,3 +148,35 @@ with st.expander("Excluded Creators Summary & Pricing Disclaimer"):
     if ex.get("top_reasons"):
         st.json(ex["top_reasons"])
     st.caption(plan.get("price_disclaimer", ""))
+
+st.subheader("What Would Change My Mind? (Sensitivity Check)")
+pick = st.selectbox("Challenge a selected creator", [c["creator_id"] for c in selected])
+if pick and st.button("Find Breaking Point"):
+    from agents.conflict_resolver import ScoredCreator
+    from optimisation.breaking_points import breaking_point
+    from optimisation.constraints import OptimisationConfig
+
+    scored_objs = [ScoredCreator(**c) for c in active["scored_creators"]]
+    used = plan.get("constraints_used", {})
+    cfg = OptimisationConfig(
+        budget_inr=float(used.get("budget_inr", plan["budget_inr"])),
+        objective=str(used.get("objective", plan["objective"])),
+        max_posts_per_creator=int(used.get("max_posts_per_creator", 3)),
+        max_budget_share_per_creator=float(used.get("max_budget_share_per_creator", 0.35)),
+        min_distinct_creators=int(used.get("min_distinct_creators", 3)),
+        max_category_spend_share=used.get("max_category_spend_share", 0.70),
+        repeat_post_decay=float(used.get("repeat_post_decay", 0.90)),
+        use_multi_agent_modifier=bool(used.get("use_multi_agent_modifier", True)),
+        risk_tolerance=str(used.get("risk_tolerance", brief_dict.get("risk_tolerance", "medium"))),
+    )
+    res_bp = breaking_point(scored_objs, cfg, pick)
+    drop_repl = ", ".join(res_bp["drop_replacements"]) if res_bp["drop_replacements"] else "existing picks absorb budget"
+    rise_repl = ", ".join(res_bp["rise_replacements"]) if res_bp["rise_replacements"] else "existing picks absorb budget"
+    drop_txt = f"**{res_bp['prediction_drop_pct']}%**" if res_bp["prediction_drop_pct"] else "**> 90%**"
+    rise_txt = f"**{res_bp['fee_rise_pct']}%**" if res_bp["fee_rise_pct"] else "**> 200%**"
+    st.info(
+        f"**{pick}** drops out of the optimal plan if:\n"
+        f"- Its predicted performance falls by {drop_txt} *(replacement: {drop_repl})*\n"
+        f"- Its fee rises by {rise_txt} *(replacement: {rise_repl})*"
+    )
+    st.caption("Uses the exact active MILP constraints above (tested in discrete steps).")

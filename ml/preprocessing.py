@@ -179,6 +179,9 @@ def build_unified_dataset(
         df = df[df["creator_id"].isin(keep_ids)].copy()
 
     df = df.sort_values(["post_date", "creator_id", "post_id"]).reset_index(drop=True)
+    from utils.privacy import public_safe
+
+    df = public_safe(df, collected_at=payload.get("collected_at_utc"))
 
     cleaning_report = {
         "raw_post_count": len(raw_posts),

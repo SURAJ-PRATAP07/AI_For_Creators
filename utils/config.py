@@ -157,7 +157,7 @@ PRICE_LABEL_SIMULATED = "SIMULATED"
 SIMULATED_PRICING_CONFIG: dict[str, Any] = {
     "base_fee_inr": 15_000,
     "cpv_rate_inr": 0.55,          # INR per historical median view
-    "follower_fee_per_1k_inr": 65, # INR per 1,000 subscribers
+    "follower_fee_per_1k_inr": 0, # INR per 1,000 subscribers
     "min_fee_inr": 20_000,
     "max_fee_inr": 350_000,
     "round_to_inr": 5_000,

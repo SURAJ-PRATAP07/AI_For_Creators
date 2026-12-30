@@ -40,7 +40,7 @@ tab_t12, tab_t3, tab_t4, tab_lim = st.tabs(
 )
 
 with tab_t12:
-    st.subheader("Test 1 — Chronological Holdout Results (`n = 403`)")
+    st.subheader(f"Test 1 — Chronological Holdout Results (`n = {si['test_rows']}`)")
     rows = []
     for target in ("views", "engagement"):
         sec = ev[target]
@@ -62,7 +62,11 @@ with tab_t12:
 
     llm_b = ev["views"].get("baseline_llm", {})
     if llm_b.get("status") == "executed":
-        st.subheader(f"Test 2B — Baseline B: Trained ML vs. {llm_b.get('model')} (`n = {llm_b['metrics_on_subset']['n_samples']}` identical test posts)")
+        st.subheader(
+            f"Test 2B — Baseline B: Trained ML vs. {llm_b.get('model')} "
+            f"(`n = {llm_b['metrics_on_subset']['n_samples']}` / {llm_b.get('requested_samples', llm_b['metrics_on_subset']['n_samples'])} "
+            f"random test posts, parse fails: {llm_b.get('parse_failures', 0)})"
+        )
         sub_df = pd.DataFrame([
             {"Predictor": "Trained ML (random_forest)", **llm_b["trained_model_metrics_same_subset"]},
             {"Predictor": f"LLM Baseline ({llm_b.get('model')})", **llm_b["metrics_on_subset"]},
@@ -81,13 +85,27 @@ with tab_t12:
             cand_rows.append({"Target": target.title(), "Model": mname, "Val RMSE log1p": metrics["rmse_log1p"], "Val MAE": metrics["mae"]})
     st.dataframe(pd.DataFrame(cand_rows), use_container_width=True, hide_index=True)
 
+    # Seen vs. Unseen Creator Generalisation (audit only)
+    gen_rows = []
+    for target in ("views", "engagement"):
+        gen = ev[target].get("generalisation") or {}
+        if gen.get("seen_post_metrics"):
+            gen_rows.append({"Target": target.title(), "Slice": f"Seen creators ({gen['seen_creators_count']})", "Posts": gen["seen_post_metrics"]["n_samples"], "MAE": f"{gen['seen_post_metrics']['mae']:,.1f}", "RMSE log1p": gen["seen_post_metrics"]["rmse_log1p"], "R²": gen["seen_post_metrics"]["r2"]})
+        if gen.get("unseen_post_metrics"):
+            gen_rows.append({"Target": target.title(), "Slice": f"Unseen creators ({gen['unseen_creators_count']})", "Posts": gen["unseen_post_metrics"]["n_samples"], "MAE": f"{gen['unseen_post_metrics']['mae']:,.1f}", "RMSE log1p": gen["unseen_post_metrics"]["rmse_log1p"], "R²": gen["unseen_post_metrics"]["r2"]})
+    if gen_rows:
+        st.subheader("Generalisation: Seen vs. Unseen Creators in Test Set")
+        st.dataframe(pd.DataFrame(gen_rows), use_container_width=True, hide_index=True)
+
 with tab_t3:
     st.subheader("Test 3 — Split-Conformal 80% Prediction Interval Calibration")
     v_cov = ev["views"]["interval_coverage"]
     e_cov = ev["engagement"]["interval_coverage"]
+    v_ci = f"±{v_cov['binomial_95_margin']*100:.1f}% 95% CI" if "binomial_95_margin" in v_cov else ""
+    e_ci = f"±{e_cov['binomial_95_margin']*100:.1f}% 95% CI" if "binomial_95_margin" in e_cov else ""
     k1, k2 = st.columns(2)
-    k1.metric("Views 80% PI Empirical Coverage", f"{v_cov['empirical_coverage'] * 100:.1f}%", f"Error vs 80.0%: {v_cov['calibration_error'] * 100:+.1f}% (n={v_cov['n_observations']})")
-    k2.metric("Engagement 80% PI Empirical Coverage", f"{e_cov['empirical_coverage'] * 100:.1f}%", f"Error vs 80.0%: {e_cov['calibration_error'] * 100:+.1f}% (n={e_cov['n_observations']})")
+    k1.metric("Views 80% PI Coverage", f"{v_cov['empirical_coverage'] * 100:.1f}%", f"err {v_cov['calibration_error'] * 100:+.1f}% ({v_ci}, n={v_cov['n_observations']})")
+    k2.metric("Engagement 80% PI Coverage", f"{e_cov['empirical_coverage'] * 100:.1f}%", f"err {e_cov['calibration_error'] * 100:+.1f}% ({e_ci}, n={e_cov['n_observations']})")
 
     pred_csv = MODELS_DIR / "test_predictions_views.csv"
     if pred_csv.exists():

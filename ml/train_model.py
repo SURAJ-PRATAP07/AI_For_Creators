@@ -210,16 +210,45 @@ def _train_and_select_for_target(
         * 100.0
     )
 
+    # Exact binomial 95% margin of error around empirical 80% PI coverage.
+    p_cov = float(interval_eval["empirical_coverage"])
+    n_cov = max(int(interval_eval["n_observations"]), 1)
+    interval_eval["binomial_95_margin"] = round(float(1.96 * np.sqrt(p_cov * (1.0 - p_cov) / n_cov)), 4)
+
+    # Seen vs. Unseen creator generalisation breakdown (audit only — never used to tune!).
+    train_creators = set(train_df["creator_id"].astype(str).unique())
+    test_creator_ids = test_df["creator_id"].astype(str).to_numpy()
+    seen_mask = np.array([cid in train_creators for cid in test_creator_ids], dtype=bool)
+    unseen_mask = ~seen_mask
+    generalisation = {
+        "seen_creators_count": int(len({c for c in test_creator_ids if c in train_creators})),
+        "unseen_creators_count": int(len({c for c in test_creator_ids if c not in train_creators})),
+        "seen_post_metrics": compute_regression_metrics(y_test[seen_mask], t_pt[seen_mask]) if seen_mask.any() else None,
+        "unseen_post_metrics": compute_regression_metrics(y_test[unseen_mask], t_pt[unseen_mask]) if unseen_mask.any() else None,
+    }
+
     llm_baseline: dict[str, Any] | None = None
+    llm_preds_df: pd.DataFrame | None = None
     if target_kind == "views" and run_llm_baseline:
-        llm_baseline = evaluate_llm_baseline(test_df, y_test, max_samples=25)
-        if llm_baseline.get("status") == "executed" and llm_baseline.get("valid_indices"):
-            idxs = np.asarray(llm_baseline.pop("valid_indices"), dtype=int)
+        llm_baseline = evaluate_llm_baseline(test_df, y_test, max_samples=50)
+        if llm_baseline.get("status") == "executed" and llm_baseline.get("valid_positions"):
+            idxs = np.asarray(llm_baseline.pop("valid_positions"), dtype=int)
+            llm_vals = np.asarray(llm_baseline.pop("valid_preds"), dtype=float)
             llm_baseline["trained_model_metrics_same_subset"] = compute_regression_metrics(
                 y_test[idxs], t_pt[idxs]
             )
             llm_baseline["recent_avg_metrics_same_subset"] = compute_regression_metrics(
                 y_test[idxs], base_avg_test[idxs]
+            )
+            llm_preds_df = pd.DataFrame(
+                {
+                    "creator_id": test_df.iloc[idxs]["creator_id"].values,
+                    "post_date": pd.to_datetime(test_df.iloc[idxs]["post_date"], utc=True).astype(str).values,
+                    "actual_views": np.round(y_test[idxs], 1),
+                    "ml_pred_views": np.round(t_pt[idxs], 1),
+                    "llm_pred_views": np.round(llm_vals, 1),
+                    "recent_avg_views": np.round(base_avg_test[idxs], 1),
+                }
             )
     elif target_kind == "views":
         llm_baseline = {
@@ -250,12 +279,14 @@ def _train_and_select_for_target(
         "test_candidates": test_model_comparison,
         "test_metrics": test_metrics,
         "interval_coverage": interval_eval,
+        "generalisation": generalisation,
         "baseline_recent_average": baseline_avg_metrics,
         "improvement_vs_recent_avg_pct": {
             "test_mae_pct": round(float(mae_improvement_pct), 2),
             "test_rmse_log1p_pct": round(float(rmse_log_improvement_pct), 2),
         },
         "baseline_llm": llm_baseline,
+        "llm_predictions_df": llm_preds_df,
         "top_features": _extract_top_feature_importances(best_pipe, top_n=12),
         "test_predictions_df": sample_preds,
     }
@@ -296,6 +327,8 @@ def train_influencer_intel(
 
     views_res["test_predictions_df"].to_csv(models_dir / "test_predictions_views.csv", index=False)
     eng_res["test_predictions_df"].to_csv(models_dir / "test_predictions_engagement.csv", index=False)
+    if views_res.get("llm_predictions_df") is not None:
+        views_res["llm_predictions_df"].to_csv(models_dir / "baseline_llm_predictions.csv", index=False)
 
     metadata = {
         "model_version": model_version,
@@ -326,6 +359,7 @@ def train_influencer_intel(
             "test_candidates": views_res["test_candidates"],
             "test_metrics": views_res["test_metrics"],
             "interval_coverage": views_res["interval_coverage"],
+            "generalisation": views_res["generalisation"],
             "baseline_recent_average": views_res["baseline_recent_average"],
             "improvement_vs_recent_avg_pct": views_res["improvement_vs_recent_avg_pct"],
             "baseline_llm": views_res["baseline_llm"],
@@ -337,6 +371,7 @@ def train_influencer_intel(
             "test_candidates": eng_res["test_candidates"],
             "test_metrics": eng_res["test_metrics"],
             "interval_coverage": eng_res["interval_coverage"],
+            "generalisation": eng_res["generalisation"],
             "baseline_recent_average": eng_res["baseline_recent_average"],
             "improvement_vs_recent_avg_pct": eng_res["improvement_vs_recent_avg_pct"],
             "top_features": eng_res["top_features"],

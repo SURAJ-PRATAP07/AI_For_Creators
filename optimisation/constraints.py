@@ -22,6 +22,8 @@ class OptimisationConfig:
     max_category_spend_share: float | None = 0.70  # Prevents 100% spend in one category when feasible
     repeat_post_decay: float = 0.90                # Diminishing return multiplier for 2nd/3rd post
     use_multi_agent_modifier: bool = True          # Ensures Trend + Auditor + Intel all steer MILP
+    risk_aversion_lambda: float = 0.0              # >=0: penalise downside spread (pred - low_80)/2
+    sponsored_adjustment: float = 1.0              # Optional assumption (e.g. 0.85x for sponsored vs organic)
     risk_tolerance: str = "medium"
 
     def validate(self) -> None:
@@ -35,6 +37,10 @@ class OptimisationConfig:
             raise ValueError("max_budget_share_per_creator must be in (0, 1].")
         if not (0.0 < self.repeat_post_decay <= 1.0):
             raise ValueError("repeat_post_decay must be in (0, 1].")
+        if self.risk_aversion_lambda < 0.0:
+            raise ValueError("risk_aversion_lambda must be >= 0.")
+        if not (0.2 <= self.sponsored_adjustment <= 1.5):
+            raise ValueError("sponsored_adjustment must be in [0.2, 1.5].")
         if self.max_category_spend_share is not None and not (
             0.0 < self.max_category_spend_share <= 1.0
         ):

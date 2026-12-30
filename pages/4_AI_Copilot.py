@@ -72,8 +72,9 @@ if user_msg:
 
     with st.chat_message("assistant"):
         with st.spinner("Thinking & checking real plan data..."):
+            prior_history = st.session_state[session_key][:-1]
             known_ids = [c["creator_id"] for c in scored]
-            intent = parse_copilot_intent(user_msg, known_ids)
+            intent = parse_copilot_intent(user_msg, known_ids, chat_history=prior_history)
             action = intent.get("action", "answer_only")
             diff_md = None
             target_run = active
@@ -124,6 +125,7 @@ if user_msg:
                 plan=target_run["plan"],
                 scored_creators=target_run["scored_creators"],
                 diff_markdown=diff_md,
+                chat_history=prior_history,
             )
             st.markdown(reply)
             save_copilot_message(active["run_id"], "assistant", reply, action_dict=intent)

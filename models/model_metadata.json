@@ -1,6 +1,6 @@
 {
-  "model_version": "intel-20261230-0325",
-  "trained_at_utc": "2026-12-30T03:25:17.774391+00:00",
+  "model_version": "intel-20261230-1345",
+  "trained_at_utc": "2026-12-30T13:45:22.670309+00:00",
   "feature_columns": [
     "prior_post_count",
     "fmt_prior_post_count",
@@ -88,17 +88,17 @@
     "views": {
       "nominal_coverage": 0.8,
       "method": "asymmetric_split_conformal_log1p",
-      "q_low_log": -1.4624106678434992,
-      "q_high_log": 1.5891525238927664,
-      "q_abs_symmetric_log": 1.5042605174604349,
+      "q_low_log": -1.4624106678435045,
+      "q_high_log": 1.589152523892765,
+      "q_abs_symmetric_log": 1.504260517460438,
       "val_residual_count": 268
     },
     "engagement": {
       "nominal_coverage": 0.8,
       "method": "asymmetric_split_conformal_log1p",
-      "q_low_log": -1.5805914910897854,
-      "q_high_log": 1.3555002486197558,
-      "q_abs_symmetric_log": 1.469505328861969,
+      "q_low_log": -1.5805914910897871,
+      "q_high_log": 1.3555002486197572,
+      "q_abs_symmetric_log": 1.4695053288619697,
       "val_residual_count": 268
     }
   }

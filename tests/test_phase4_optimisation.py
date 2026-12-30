@@ -96,3 +96,24 @@ def test_exclusion_and_infeasibility_handling() -> None:
     plan_tiny = optimise_campaign_budget(creators, OptimisationConfig(budget_inr=10_000, objective="engagement"))
     assert plan_tiny.solver_status == "Infeasible"
     assert len(plan_tiny.diagnostics) > 0
+
+
+def test_rss_intervals_risk_adjustment_and_sponsored_factor() -> None:
+    creators = _sample_creators()
+    plan_base = optimise_campaign_budget(creators, OptimisationConfig(budget_inr=600_000, objective="engagement"))
+    plan_spons = optimise_campaign_budget(
+        creators,
+        OptimisationConfig(budget_inr=600_000, objective="engagement", sponsored_adjustment=0.80),
+    )
+    # RSS campaign interval under independence should be no wider than worst-case additive sum.
+    assert plan_base.totals["rss_eng_low_80"] >= plan_base.totals["eng_low_80"]
+    assert plan_base.totals["rss_eng_high_80"] <= plan_base.totals["eng_high_80"]
+    # Sponsored adjustment scales predicted totals deterministically when selection stays same.
+    assert plan_spons.totals["predicted_engagement"] <= plan_base.totals["predicted_engagement"] * 0.85
+
+    # Risk-aversion lambda runs cleanly and produces valid Optimal plan.
+    plan_safe = optimise_campaign_budget(
+        creators,
+        OptimisationConfig(budget_inr=600_000, objective="engagement", risk_aversion_lambda=0.6),
+    )
+    assert plan_safe.solver_status == "Optimal"

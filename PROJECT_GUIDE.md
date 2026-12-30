@@ -429,16 +429,17 @@ Modules communicate via typed Python `dataclass` objects / validated dictionarie
   - [x] Select & document primary real data source (YouTube Data API v3) and simulated price formula in `docs/data_sources.md`
   - [x] Build quota-efficient collector (`scripts/phase1_collect_data.py`)
   - [x] Build cleaning, anonymisation & simulated pricing module (`ml/preprocessing.py`) and validator (`utils/validation.py`)
-  - [x] Build leakage-free feature engineering (34 features incl. format-specific Shorts vs. long-form history) & chronological split (`ml/feature_engineering.py`)
+  - [x] Build leakage-free feature engineering (32 features incl. format-specific Shorts vs. long-form history; snapshot `follower_count` removed) & chronological split (`ml/feature_engineering.py`)
   - [x] Build Phase 1 runner (`scripts/phase1_build_dataset.py`) and automated leakage tests (`tests/test_phase1_leakage.py` — 5/5 passed)
-  - [x] Collect real YouTube data (`2,739` posts, `58` creators, `718 / 10,000` quota units)
-  - [x] Build processed CSV/Parquet dataset, simulated prices & verify `eda_summary.json`
-- [x] **PHASE 2 — Machine Learning (Influencer Intel)** *(complete — all 3 ML evaluation tests verified)*
-  - [x] Build chronological train/val/test split (`1,876 / 402 / 403`)
+  - [x] Collect real YouTube data (`2,739` raw posts, `58` creators, `718 / 10,000` quota units) → privacy/maturity filter (`1,862` mature posts, `56` creators)
+  - [x] Build processed CSV/Parquet dataset, simulated view-only prices & verify `eda_summary.json`
+- [x] **PHASE 2 — Machine Learning (Influencer Intel)** *(complete — all 3 ML evaluation tests + generalisation audit verified)*
+  - [x] Build chronological train/val/test split (`1,264 / 268 / 274`)
   - [x] Train & compare `xgboost`, `lightgbm`, and `random_forest` (`random_forest` won validation `RMSE log1p` on both targets)
-  - [x] Compute Baseline A (recent 5-post average): Engagement MAE **+11.98%**, Views `RMSE log1p` **+7.19%**
-  - [x] Compute Baseline B (`gemini-3.5-flash-lite`, `n=25` identical test subset): Trained ML beat Gemini by **+19.2% MAE**, **+13.9% RMSE**, **+0.158 R²**
-  - [x] Calibrate & verify 80% split-conformal intervals (Views **80.9%**, Engagement **83.1%** on unseen test set)
+  - [x] Compute Baseline A (recent 5-post average): Views MAE **+22.52%** (`R²=0.577`), Engagement MAE **+12.80%** (`R²=0.395`)
+  - [x] Compute Baseline B (`gemini-3.5-flash-lite` JSON mode, `n=33/50` random test posts): Trained ML beat Gemini by **+47.4% MAE** and **+0.726 R²** (`models/baseline_llm_predictions.csv`)
+  - [x] Calibrate & verify 80% split-conformal intervals + binomial 95% CI (Views **78.8% ± 4.8%**, Engagement **76.6% ± 5.0%**)
+  - [x] Audit Seen vs. Unseen creator generalisation (15 unseen creators: Views `RMSE log1p = 1.2179`, Engagement `R² = 0.4010`)
   - [x] Save artifacts & metrics in `models/`; document in `docs/model_methodology.md`; `tests/test_phase2_ml.py` passed (2/2)
 - [x] **PHASE 3 — Three Agents & Conflict Resolution** *(complete & verified)*
   - [x] Implement Trend Scout (`agents/trend_scout.py` — Statsmodels damped Holt + `<3d` maturity filter + within-creator same-store median momentum to eliminate channel-mix bias)
@@ -449,7 +450,7 @@ Modules communicate via typed Python `dataclass` objects / validated dictionarie
 - [x] **PHASE 4 — Budget Optimisation** *(complete, audited & verified)*
   - [x] Implement MILP optimiser & constraints (`optimisation/constraints.py`, `optimisation/budget_optimizer.py` — PuLP CBC with binary slot expansion, diminishing returns & `0.50/0.50` multi-agent objective modifier)
   - [x] Verify dynamic re-optimisation across 4 scenarios (`scripts/phase4_run_optimisation.py`): ₹10L→₹6L completely re-solved (`7` posts → `14` posts, new emerging mix), objective switch (`4.87M` → `5.31M` views), low-risk + exclusion
-  - [x] Implement & verify **Test 4: historical allocation backtest** (`scripts/phase4_backtest.py` → `models/backtest_report.json`): ₹9.95L SPEND IT RIGHT (`96,254` realised eng, `9,674 / ₹1L`, `4.67M` views) vs. ₹10L Most-Followed (`16,120` realised eng, `1,612 / ₹1L`, `0.73M` views) = **+497.1% engagement (+500.1% per ₹1L)**, **+535.5% views** (`CR_021` viral outlier caveat documented transparently)
+  - [x] Implement & verify **Test 4: 6-window rolling Time Machine backtest** (`scripts/phase4_backtest.py` → `models/backtest_report.json`): `model_hgb` **4/6 wins** (+3.35% avg vs. most-followed), `model_rf` **3/6 wins** (**3/3** in latest full-history windows)
   - [x] Automated Phase 4 tests (`tests/test_phase4_optimisation.py` — **13/13 total pytest passed**)
 - [x] **PHASE 5 — LLM & Streamlit Application** *(complete & verified)*
   - [x] Implement configurable LLM client, goal parser, grounded explanation engine & conversational co-pilot (`llm/client.py`, `llm/goal_parser.py`, `llm/explanation_engine.py`, `llm/copilot.py`)

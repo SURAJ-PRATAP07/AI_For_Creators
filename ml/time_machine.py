@@ -37,7 +37,7 @@ RESIDUAL_FEATURES = [
     "rolling_10_median_views",
     "recent_cv_views",
 ]
-CUTOFFS = (0.6, 0.7, 0.8, 0.9)
+CUTOFFS = (0.50, 0.58, 0.66, 0.74, 0.82, 0.90)
 
 
 def _pick(table: pd.DataFrame, score_col: str, k: int, budget: float) -> tuple[list[str], int]:
@@ -104,7 +104,7 @@ def run_time_machine(
     f = features.assign(post_date=pd.to_datetime(features["post_date"], utc=True))
     f = f[f["prior_post_count"] >= 5].sort_values("post_date")
     start = f["post_date"].quantile(q)
-    end = f["post_date"].quantile(min(q + 0.1, 1.0))
+    end = f["post_date"].quantile(min(q + 0.08, 1.0))
 
     past = f[f["post_date"] < start].copy()
     window = f[(f["post_date"] >= start) & (f["post_date"] <= end)].copy()

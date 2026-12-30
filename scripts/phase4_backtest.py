@@ -39,7 +39,7 @@ def main() -> None:
     out_path = MODELS_DIR / "backtest_report.json"
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    print("\n=== TEST 4: 4-WINDOW ROLLING TIME MACHINE BACKTEST ===")
+    print(f"\n=== TEST 4: {len(folds)}-WINDOW ROLLING TIME MACHINE BACKTEST ===")
     for f in folds:
         print(f"  {f['cutoff']} -> {f['window_end']}: " + str({k: v["per_lakh"] for k, v in f["strategies"].items()}))
     print("\nSummary:", json.dumps(summary, indent=2))

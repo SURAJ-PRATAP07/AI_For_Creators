@@ -7,7 +7,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from utils.helpers import apply_app_theme, ensure_active_run_in_session
+from utils.helpers import apply_app_theme, ensure_active_run_in_session, load_evaluation_artifacts
 
 st.set_page_config(page_title="Agent Analysis — SPEND IT RIGHT", page_icon="🧠", layout="wide")
 apply_app_theme()
@@ -57,7 +57,19 @@ with tab1:
 
 with tab2:
     st.subheader("Trained ML Predictions & 80% Uncertainty Ranges")
-    st.caption("Generated dynamically by our saved Random Forest models (`models/`) trained chronologically on 2,739 real posts.")
+    eval_meta = (load_evaluation_artifacts().get("eval") or {})
+    si_meta = eval_meta.get("split_info") or {}
+    total_trained_rows = (
+        int(si_meta.get("train_rows", 0))
+        + int(si_meta.get("val_rows", 0))
+        + int(si_meta.get("test_rows", 0))
+    )
+    model_ver = eval_meta.get("model_version", "saved")
+    rows_label = f"{total_trained_rows:,} mature historical posts" if total_trained_rows else "saved chronological posts"
+    st.caption(
+        f"Generated dynamically by our saved Random Forest models (`{model_ver}`) "
+        f"trained chronologically on **{rows_label}**."
+    )
     top_n = st.slider("Number of creators to display (sorted by predicted engagement)", 8, min(30, len(df)), 15)
     intel_df = df.sort_values("predicted_engagement", ascending=False).head(top_n)
     fig_i = go.Figure()

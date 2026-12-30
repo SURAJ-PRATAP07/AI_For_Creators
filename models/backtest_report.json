@@ -1,113 +1,113 @@
 {
   "summary": {
-    "windows_total": 4,
-    "rf_wins_vs_most_followed": 4,
-    "rf_avg_lift_vs_most_followed_pct": 8.18,
-    "rf_wins_vs_recent_avg": 4,
-    "rf_avg_lift_vs_recent_avg_pct": 5.74,
+    "windows_total": 6,
+    "rf_wins_vs_most_followed": 3,
+    "rf_avg_lift_vs_most_followed_pct": -1.84,
+    "rf_wins_vs_recent_avg": 3,
+    "rf_avg_lift_vs_recent_avg_pct": -0.02,
     "hgb_wins_vs_most_followed": 4,
-    "hgb_avg_lift_vs_most_followed_pct": 8.99,
-    "hgb_wins_vs_recent_avg": 4,
-    "hgb_avg_lift_vs_recent_avg_pct": 6.62
+    "hgb_avg_lift_vs_most_followed_pct": 3.35,
+    "hgb_wins_vs_recent_avg": 2,
+    "hgb_avg_lift_vs_recent_avg_pct": 5.83
   },
   "folds": [
     {
-      "cutoff": "2026-10-13",
-      "window_end": "2026-10-31",
+      "cutoff": "2026-09-14",
+      "window_end": "2026-10-08",
       "budget_inr": 1000000,
       "k_picks": 5,
       "strategies": {
         "model_rf": {
           "picks": [
             "CR_021",
-            "CR_057",
+            "CR_013",
             "CR_033",
-            "CR_052",
-            "CR_027"
+            "CR_035",
+            "CR_008"
           ],
-          "spend_inr": 840000,
-          "engagement": 303694,
-          "per_lakh": 36154
+          "spend_inr": 835000,
+          "engagement": 334102,
+          "per_lakh": 40012
         },
         "model_hgb": {
           "picks": [
             "CR_021",
             "CR_013",
-            "CR_049",
-            "CR_027",
-            "CR_008"
+            "CR_033",
+            "CR_008",
+            "CR_035"
           ],
-          "spend_inr": 970000,
-          "engagement": 348498,
-          "per_lakh": 35928
+          "spend_inr": 835000,
+          "engagement": 334102,
+          "per_lakh": 40012
         },
         "recent_average": {
           "picks": [
             "CR_021",
-            "CR_057",
-            "CR_055",
-            "CR_027",
-            "CR_049"
+            "CR_013",
+            "CR_035",
+            "CR_008",
+            "CR_033"
           ],
-          "spend_inr": 925000,
-          "engagement": 330822,
-          "per_lakh": 35765
+          "spend_inr": 835000,
+          "engagement": 334102,
+          "per_lakh": 40012
         },
         "most_followed": {
           "picks": [
             "CR_021",
             "CR_013",
-            "CR_020",
-            "CR_049",
-            "CR_027"
+            "CR_057",
+            "CR_033",
+            "CR_035"
           ],
-          "spend_inr": 970000,
-          "engagement": 347233,
-          "per_lakh": 35797
+          "spend_inr": 995000,
+          "engagement": 525898,
+          "per_lakh": 52854
         }
       }
     },
     {
-      "cutoff": "2026-10-31",
-      "window_end": "2026-11-13",
+      "cutoff": "2026-10-08",
+      "window_end": "2026-10-23",
       "budget_inr": 1000000,
       "k_picks": 5,
       "strategies": {
         "model_rf": {
           "picks": [
+            "CR_057",
             "CR_021",
-            "CR_013",
-            "CR_027",
+            "CR_037",
             "CR_052",
-            "CR_008"
+            "CR_033"
           ],
-          "spend_inr": 870000,
-          "engagement": 193169,
-          "per_lakh": 22203
+          "spend_inr": 940000,
+          "engagement": 290150,
+          "per_lakh": 30867
         },
         "model_hgb": {
           "picks": [
             "CR_021",
-            "CR_013",
-            "CR_027",
-            "CR_008",
-            "CR_052"
+            "CR_057",
+            "CR_037",
+            "CR_052",
+            "CR_027"
           ],
-          "spend_inr": 870000,
-          "engagement": 193169,
-          "per_lakh": 22203
+          "spend_inr": 975000,
+          "engagement": 294711,
+          "per_lakh": 30227
         },
         "recent_average": {
           "picks": [
             "CR_021",
             "CR_057",
             "CR_027",
-            "CR_052",
+            "CR_055",
             "CR_037"
           ],
-          "spend_inr": 940000,
-          "engagement": 188429,
-          "per_lakh": 20046
+          "spend_inr": 960000,
+          "engagement": 292603,
+          "per_lakh": 30479
         },
         "most_followed": {
           "picks": [
@@ -117,14 +117,126 @@
             "CR_037",
             "CR_027"
           ],
-          "spend_inr": 960000,
-          "engagement": 205935,
-          "per_lakh": 21452
+          "spend_inr": 1000000,
+          "engagement": 311736,
+          "per_lakh": 31174
         }
       }
     },
     {
-      "cutoff": "2026-11-13",
+      "cutoff": "2026-10-23",
+      "window_end": "2026-11-05",
+      "budget_inr": 1000000,
+      "k_picks": 5,
+      "strategies": {
+        "model_rf": {
+          "picks": [
+            "CR_021",
+            "CR_042",
+            "CR_049",
+            "CR_033",
+            "CR_052"
+          ],
+          "spend_inr": 990000,
+          "engagement": 159420,
+          "per_lakh": 16103
+        },
+        "model_hgb": {
+          "picks": [
+            "CR_021",
+            "CR_013",
+            "CR_027",
+            "CR_033",
+            "CR_037"
+          ],
+          "spend_inr": 960000,
+          "engagement": 195548,
+          "per_lakh": 20370
+        },
+        "recent_average": {
+          "picks": [
+            "CR_021",
+            "CR_057",
+            "CR_049",
+            "CR_009",
+            "CR_033"
+          ],
+          "spend_inr": 980000,
+          "engagement": 150469,
+          "per_lakh": 15354
+        },
+        "most_followed": {
+          "picks": [
+            "CR_021",
+            "CR_013",
+            "CR_020",
+            "CR_037",
+            "CR_027"
+          ],
+          "spend_inr": 990000,
+          "engagement": 191889,
+          "per_lakh": 19383
+        }
+      }
+    },
+    {
+      "cutoff": "2026-11-05",
+      "window_end": "2026-11-15",
+      "budget_inr": 1000000,
+      "k_picks": 5,
+      "strategies": {
+        "model_rf": {
+          "picks": [
+            "CR_021",
+            "CR_002",
+            "CR_013",
+            "CR_052",
+            "CR_037"
+          ],
+          "spend_inr": 945000,
+          "engagement": 213390,
+          "per_lakh": 22581
+        },
+        "model_hgb": {
+          "picks": [
+            "CR_021",
+            "CR_002",
+            "CR_013",
+            "CR_052",
+            "CR_037"
+          ],
+          "spend_inr": 945000,
+          "engagement": 213390,
+          "per_lakh": 22581
+        },
+        "recent_average": {
+          "picks": [
+            "CR_021",
+            "CR_002",
+            "CR_055",
+            "CR_057",
+            "CR_037"
+          ],
+          "spend_inr": 930000,
+          "engagement": 197075,
+          "per_lakh": 21191
+        },
+        "most_followed": {
+          "picks": [
+            "CR_021",
+            "CR_013",
+            "CR_020",
+            "CR_037",
+            "CR_002"
+          ],
+          "spend_inr": 975000,
+          "engagement": 212322,
+          "per_lakh": 21777
+        }
+      }
+    },
+    {
+      "cutoff": "2026-11-15",
       "window_end": "2026-11-21",
       "budget_inr": 1000000,
       "k_picks": 5,
@@ -138,8 +250,8 @@
             "CR_008"
           ],
           "spend_inr": 875000,
-          "engagement": 265071,
-          "per_lakh": 30294
+          "engagement": 267619,
+          "per_lakh": 30585
         },
         "model_hgb": {
           "picks": [
@@ -147,11 +259,11 @@
             "CR_013",
             "CR_027",
             "CR_052",
-            "CR_037"
+            "CR_008"
           ],
-          "spend_inr": 945000,
-          "engagement": 268722,
-          "per_lakh": 28436
+          "spend_inr": 875000,
+          "engagement": 267619,
+          "per_lakh": 30585
         },
         "recent_average": {
           "picks": [
@@ -159,11 +271,11 @@
             "CR_027",
             "CR_055",
             "CR_013",
-            "CR_037"
+            "CR_054"
           ],
-          "spend_inr": 930000,
-          "engagement": 262329,
-          "per_lakh": 28207
+          "spend_inr": 815000,
+          "engagement": 258003,
+          "per_lakh": 31657
         },
         "most_followed": {
           "picks": [
@@ -173,15 +285,15 @@
             "CR_020",
             "CR_038"
           ],
-          "spend_inr": 995000,
-          "engagement": 251171,
-          "per_lakh": 25243
+          "spend_inr": 985000,
+          "engagement": 252508,
+          "per_lakh": 25635
         }
       }
     },
     {
       "cutoff": "2026-11-21",
-      "window_end": "2026-11-29",
+      "window_end": "2026-11-27",
       "budget_inr": 1000000,
       "k_picks": 5,
       "strategies": {
@@ -194,8 +306,8 @@
             "CR_037"
           ],
           "spend_inr": 960000,
-          "engagement": 289475,
-          "per_lakh": 30154
+          "engagement": 286759,
+          "per_lakh": 29871
         },
         "model_hgb": {
           "picks": [
@@ -206,20 +318,20 @@
             "CR_041"
           ],
           "spend_inr": 850000,
-          "engagement": 282918,
-          "per_lakh": 33284
+          "engagement": 280202,
+          "per_lakh": 32965
         },
         "recent_average": {
           "picks": [
             "CR_021",
             "CR_009",
-            "CR_057",
             "CR_052",
-            "CR_027"
+            "CR_027",
+            "CR_013"
           ],
           "spend_inr": 845000,
-          "engagement": 245721,
-          "per_lakh": 29079
+          "engagement": 278713,
+          "per_lakh": 32984
         },
         "most_followed": {
           "picks": [
@@ -230,8 +342,8 @@
             "CR_041"
           ],
           "spend_inr": 995000,
-          "engagement": 277257,
-          "per_lakh": 27865
+          "engagement": 274775,
+          "per_lakh": 27616
         }
       }
     }

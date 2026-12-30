@@ -81,11 +81,12 @@ def _extract_first_number(text: str) -> float | None:
 def evaluate_llm_baseline(
     test_df: pd.DataFrame,
     y_test_views: np.ndarray,
-    max_samples: int = 30,
+    max_samples: int = 50,
 ) -> dict[str, Any]:
     """Baseline B: prompt a real LLM using only pre-publication info for a subset of test posts.
 
-    Returns an honest status dict (`executed` or `skipped`). Never fakes LLM numbers.
+    Uses structured JSON mode on Gemini to eliminate formatting parse failures and
+    returns per-row predictions alongside summary metrics. Never fakes LLM numbers.
     """
     provider = get_llm_provider()
     api_key = get_secret("GEMINI_API_KEY") if provider == "gemini" else get_secret("OPENAI_API_KEY")
@@ -101,56 +102,80 @@ def evaluate_llm_baseline(
         }
 
     sample = test_df.sample(min(max_samples, len(test_df)), random_state=42)
-    yt_sample = np.asarray(y_test_views)[test_df.index.get_indexer(sample.index)]
+    sample_positions = test_df.index.get_indexer(sample.index)
+    yt_sample = np.asarray(y_test_views)[sample_positions]
     preds: list[float] = []
     errors = 0
     model_name = get_gemini_model() if provider == "gemini" else "gpt-4o-mini"
 
+    def _compact_val(v: Any) -> Any:
+        if isinstance(v, (float, np.floating)):
+            return None if not np.isfinite(v) else round(float(v), 4)
+        return v
+
     for _, row in sample.iterrows():
+        feat_payload = {c: _compact_val(row[c]) for c in FEATURE_COLUMNS}
         prompt = (
             "Predict the YouTube post views (single non-negative integer) using ONLY "
-            "this pre-publication information. Respond strictly as JSON: {\"predicted_views\": <number>}.\n"
-            + "\n".join(f"- {c}: {row[c]}" for c in FEATURE_COLUMNS)
+            "this pre-publication feature JSON. Return strictly JSON: {\"predicted_views\": <integer>}.\n"
+            f"{json.dumps(feat_payload)}"
         )
-        try:
-            if provider == "gemini":
-                from google import genai  # type: ignore
-                from google.genai import types  # type: ignore
+        raw_text = ""
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            try:
+                if provider == "gemini":
+                    from google import genai  # type: ignore
+                    from google.genai import types  # type: ignore
 
-                client = genai.Client(
-                    api_key=api_key,
-                    http_options=types.HttpOptions(timeout=20000),
-                )
-                resp = client.models.generate_content(model=model_name, contents=prompt)
-                raw_text = resp.text or ""
-            else:
-                from openai import OpenAI  # type: ignore
+                    client = genai.Client(
+                        api_key=api_key,
+                        http_options=types.HttpOptions(timeout=20000),
+                    )
+                    resp = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            temperature=0.0,
+                            response_mime_type="application/json",
+                        ),
+                    )
+                    raw_text = resp.text or ""
+                else:
+                    from openai import OpenAI  # type: ignore
 
-                client = OpenAI(api_key=api_key)
-                resp = client.chat.completions.create(
-                    model=model_name,
-                    messages=[{"role": "user", "content": prompt}],
-                    temperature=0,
-                )
-                raw_text = resp.choices[0].message.content or ""
+                    client = OpenAI(api_key=api_key)
+                    resp = client.chat.completions.create(
+                        model=model_name,
+                        messages=[{"role": "user", "content": prompt}],
+                        temperature=0,
+                        response_format={"type": "json_object"},
+                    )
+                    raw_text = resp.choices[0].message.content or ""
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
 
-            num = _extract_first_number(raw_text)
-            if num is None:
-                errors += 1
-                preds.append(float("nan"))
-            else:
-                preds.append(num)
-        except Exception as exc:
+        if last_exc is not None:
             errors += 1
             preds.append(float("nan"))
-            if errors >= 3 and all(np.isnan(preds)):
+            if errors >= 5 and all(np.isnan(preds)):
                 return {
                     "status": "failed",
                     "provider": provider,
                     "model": model_name,
-                    "reason": f"LLM baseline calls failed repeatedly: {exc}",
+                    "reason": f"LLM baseline calls failed repeatedly: {last_exc}",
                     "n_samples": 0,
                 }
+            continue
+
+        num = _extract_first_number(raw_text)
+        if num is None:
+            errors += 1
+            preds.append(float("nan"))
+        else:
+            preds.append(num)
 
     preds_arr = np.asarray(preds, dtype=float)
     valid_mask = np.isfinite(preds_arr)
@@ -169,10 +194,12 @@ def evaluate_llm_baseline(
         "provider": provider,
         "model": model_name,
         "parse_failures": errors,
-        "valid_indices": [int(i) for i in np.where(valid_mask)[0]],
+        "requested_samples": int(len(sample)),
+        "valid_positions": [int(sample_positions[i]) for i in np.where(valid_mask)[0]],
+        "valid_preds": [round(float(preds_arr[i]), 1) for i in np.where(valid_mask)[0]],
         "metrics_on_subset": metrics,
         "subset_note": (
-            f"Evaluated on {int(valid_mask.sum())} chronological test posts "
-            f"using {model_name} with identical pre-publication features."
+            f"Evaluated on {int(valid_mask.sum())}/{len(sample)} random chronological test posts "
+            f"(seed=42) using {model_name} JSON mode with identical pre-publication features."
         ),
     }

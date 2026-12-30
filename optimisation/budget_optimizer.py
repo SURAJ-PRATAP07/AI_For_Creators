@@ -21,6 +21,7 @@ Constraints:
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -89,19 +90,27 @@ class CampaignPlan:
 
 
 def _effective_slot_value(creator: ScoredCreator, config: OptimisationConfig, slot_idx: int) -> float:
-    """Compute objective value for creator's `slot_idx`-th post (0-indexed)."""
-    base = (
-        creator.predicted_engagement
-        if config.objective == "engagement"
-        else creator.predicted_views
-    )
+    """Compute objective value for creator's `slot_idx`-th post (0-indexed).
+
+    Supports optional risk-adjusted scoring via `risk_aversion_lambda` (penalises
+    wide downside uncertainty `predicted - low_80`) and optional transparent
+    `sponsored_adjustment` factor.
+    """
+    if config.objective == "engagement":
+        base = creator.predicted_engagement
+        downside = max(creator.predicted_engagement - creator.eng_low_80, 0.0)
+    else:
+        base = creator.predicted_views
+        downside = max(creator.predicted_views - creator.views_low_80, 0.0)
+
+    risk_adjusted_base = max(base - config.risk_aversion_lambda * downside, 0.0) * config.sponsored_adjustment
     if config.use_multi_agent_modifier:
         # Keeps predicted metric central while letting Trend Scout + Campaign Auditor steer choices.
         modifier = 0.50 + 0.50 * (creator.composite_score / 100.0)
     else:
         modifier = 1.0
     decay = config.repeat_post_decay ** slot_idx
-    return float(max(base, 0.0) * modifier * decay)
+    return float(max(risk_adjusted_base, 0.0) * modifier * decay)
 
 
 def optimise_campaign_budget(
@@ -114,9 +123,13 @@ def optimise_campaign_budget(
     created_at = datetime.now(timezone.utc).isoformat()
     disclaimer = (
         "All creator sponsorship fees (`SIMULATED`) are benchmark estimates in INR, "
-        "not live creator quotes. Performance intervals represent 80% split-conformal bounds "
-        "on individual organic historical uploads."
+        "not live creator quotes. Individual intervals represent 80% split-conformal bounds "
+        "on organic historical uploads; campaign-level `rss_*` intervals combine creator "
+        "variances under independence (`sqrt(sum sigma_i^2)`), while additive bounds assume "
+        "worst-case perfect correlation (+1)."
     )
+    if config.sponsored_adjustment != 1.0:
+        disclaimer += f" Applied user-selected sponsored adjustment factor: {config.sponsored_adjustment:.2f}×."
 
     eligible = [c for c in scored_creators if c.eligible and c.estimated_price_inr > 0]
     ineligible = [c for c in scored_creators if not c.eligible]
@@ -331,14 +344,16 @@ def optimise_campaign_budget(
     tot_posts = 0
     tot_v = tot_v_lo = tot_v_hi = 0.0
     tot_e = tot_e_lo = tot_e_hi = 0.0
+    v_lo_var = v_hi_var = e_lo_var = e_hi_var = 0.0
+    s_adj = config.sponsored_adjustment
 
     for c in feasible_by_cap:
         posts = sum(int(round(pulp.value(z[(c.creator_id, k)]) or 0)) for k in range(max_slots))
         if posts <= 0:
             continue
 
-        # Apply matching diminishing returns to displayed totals so numbers reconcile with objective.
-        decay_sum = sum(config.repeat_post_decay ** k for k in range(posts))
+        # Apply matching diminishing returns & optional sponsored adjustment so numbers reconcile.
+        decay_sum = sum(config.repeat_post_decay ** k for k in range(posts)) * s_adj
         pv = c.predicted_views * decay_sum
         pv_lo = c.views_low_80 * decay_sum
         pv_hi = c.views_high_80 * decay_sum
@@ -346,6 +361,12 @@ def optimise_campaign_budget(
         pe_lo = c.eng_low_80 * decay_sum
         pe_hi = c.eng_high_80 * decay_sum
         spend = int(c.estimated_price_inr * posts)
+
+        # Accumulate per-creator variance under independence across creators (posts by same creator are correlated).
+        v_lo_var += max(pv - pv_lo, 0.0) ** 2
+        v_hi_var += max(pv_hi - pv, 0.0) ** 2
+        e_lo_var += max(pe - pe_lo, 0.0) ** 2
+        e_hi_var += max(pe_hi - pe, 0.0) ** 2
 
         rationale = (
             f"Allocated {posts} post(s) at ₹{c.estimated_price_inr:,}/post ({c.price_source}) "
@@ -411,9 +432,13 @@ def optimise_campaign_budget(
             "predicted_views": round(tot_v, 1),
             "views_low_80": round(tot_v_lo, 1),
             "views_high_80": round(tot_v_hi, 1),
+            "rss_views_low_80": round(max(tot_v - math.sqrt(v_lo_var), 0.0), 1),
+            "rss_views_high_80": round(tot_v + math.sqrt(v_hi_var), 1),
             "predicted_engagement": round(tot_e, 1),
             "eng_low_80": round(tot_e_lo, 1),
             "eng_high_80": round(tot_e_hi, 1),
+            "rss_eng_low_80": round(max(tot_e - math.sqrt(e_lo_var), 0.0), 1),
+            "rss_eng_high_80": round(tot_e + math.sqrt(e_hi_var), 1),
         },
         excluded_summary=excluded_summary,
         constraints_used=config.to_dict(),

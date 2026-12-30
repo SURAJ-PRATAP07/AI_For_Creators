@@ -52,6 +52,22 @@ with st.expander("Adjust Budget, Objective, Risk Tolerance, or Scoring Weights (
     w_rel = wc3.slider("Relevance Weight", 0.0, 0.6, float(DEFAULT_SCORING_WEIGHTS["w_relevance"]), 0.05)
     w_risk = wc4.slider("Risk Penalty Weight", 0.0, 0.5, float(DEFAULT_SCORING_WEIGHTS["w_risk"]), 0.05)
 
+    ac1, ac2 = st.columns(2)
+    obj_mode = ac1.selectbox(
+        "Risk-Adjusted Objective Mode",
+        ["Balanced (λ=0.0)", "Conservative (λ=0.4)", "Extra Safe (λ=0.8)"],
+        index=0,
+    )
+    lam_val = {"Balanced (λ=0.0)": 0.0, "Conservative (λ=0.4)": 0.4, "Extra Safe (λ=0.8)": 0.8}[obj_mode]
+    spons_adj = ac2.slider(
+        "Sponsored vs. Organic Assumption (×)",
+        min_value=0.50,
+        max_value=1.20,
+        value=float(plan["constraints_used"].get("sponsored_adjustment", 1.0)),
+        step=0.05,
+        help="Optional assumption scaling organic predictions for sponsored integrations (1.00× = unadjusted baseline).",
+    )
+
     if st.button("Re-Run MILP Optimisation", type="primary"):
         updated_brief = CampaignBrief.from_dict(brief_dict)
         updated_brief.budget_inr = float(new_budget)
@@ -59,7 +75,13 @@ with st.expander("Adjust Budget, Objective, Risk Tolerance, or Scoring Weights (
         updated_brief.risk_tolerance = new_risk
         weights = {**DEFAULT_SCORING_WEIGHTS, "w_intel": w_intel, "w_trend": w_trend, "w_relevance": w_rel, "w_risk": w_risk}
         with st.spinner("Re-solving MILP optimisation with new constraints..."):
-            res = run_full_campaign_pipeline(updated_brief, scoring_weights=weights, max_posts_per_creator=max_posts)
+            res = run_full_campaign_pipeline(
+                updated_brief,
+                scoring_weights=weights,
+                max_posts_per_creator=max_posts,
+                risk_aversion_lambda=lam_val,
+                sponsored_adjustment=spons_adj,
+            )
             exp, exp_src = generate_campaign_explanation(res["brief"], res["plan"], res["trends"])
             res["explanation"] = exp
             res["explanation_source"] = exp_src
@@ -80,8 +102,12 @@ m1, m2, m3, m4, m5 = st.columns(5)
 m1.metric("Budget Spend", format_inr(plan["total_spend_inr"]), f"{plan['budget_utilisation_pct']:.1f}% of {format_inr(plan['budget_inr'])}")
 m2.metric("Remaining", format_inr(plan["remaining_budget_inr"]))
 m3.metric("Creators / Posts", f"{int(totals.get('creator_count', 0))} / {int(totals.get('total_sponsored_posts', 0))}")
-m4.metric("Expected Engagement", format_compact(totals.get("predicted_engagement", 0)), f"80%: {format_compact(totals.get('eng_low_80', 0))}–{format_compact(totals.get('eng_high_80', 0))}")
-m5.metric("Expected Views", format_compact(totals.get("predicted_views", 0)), f"80%: {format_compact(totals.get('views_low_80', 0))}–{format_compact(totals.get('views_high_80', 0))}")
+eng_lo_disp = totals.get("rss_eng_low_80", totals.get("eng_low_80", 0))
+eng_hi_disp = totals.get("rss_eng_high_80", totals.get("eng_high_80", 0))
+v_lo_disp = totals.get("rss_views_low_80", totals.get("views_low_80", 0))
+v_hi_disp = totals.get("rss_views_high_80", totals.get("views_high_80", 0))
+m4.metric("Expected Engagement", format_compact(totals.get("predicted_engagement", 0)), f"80% RSS: {format_compact(eng_lo_disp)}–{format_compact(eng_hi_disp)}")
+m5.metric("Expected Views", format_compact(totals.get("predicted_views", 0)), f"80% RSS: {format_compact(v_lo_disp)}–{format_compact(v_hi_disp)}")
 
 if plan.get("diagnostics"):
     for d in plan["diagnostics"]:
@@ -167,6 +193,8 @@ if pick and st.button("Find Breaking Point"):
         max_category_spend_share=used.get("max_category_spend_share", 0.70),
         repeat_post_decay=float(used.get("repeat_post_decay", 0.90)),
         use_multi_agent_modifier=bool(used.get("use_multi_agent_modifier", True)),
+        risk_aversion_lambda=float(used.get("risk_aversion_lambda", 0.0)),
+        sponsored_adjustment=float(used.get("sponsored_adjustment", 1.0)),
         risk_tolerance=str(used.get("risk_tolerance", brief_dict.get("risk_tolerance", "medium"))),
     )
     res_bp = breaking_point(scored_objs, cfg, pick)

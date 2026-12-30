@@ -1,6 +1,6 @@
 {
-  "model_version": "intel-20261230-0325",
-  "trained_at_utc": "2026-12-30T03:25:17.774391+00:00",
+  "model_version": "intel-20261230-1345",
+  "trained_at_utc": "2026-12-30T13:45:22.670309+00:00",
   "split_info": {
     "train_range": "2022-12-17T17:00:00+00:00 -> 2026-10-30T14:00:00+00:00",
     "val_range": "2026-10-30T15:00:00+00:00 -> 2026-11-17T08:00:00+00:00",
@@ -84,9 +84,32 @@
       "calibration_error": -0.011678832116788329,
       "pct_below_lower": 0.13138686131386862,
       "pct_above_upper": 0.08029197080291971,
-      "mean_interval_width": 2230702.5502022672,
-      "median_interval_width": 336013.1574847165,
-      "n_observations": 274
+      "mean_interval_width": 2230702.550202264,
+      "median_interval_width": 336013.15748471656,
+      "n_observations": 274,
+      "binomial_95_margin": 0.0484
+    },
+    "generalisation": {
+      "seen_creators_count": 23,
+      "unseen_creators_count": 15,
+      "seen_post_metrics": {
+        "mae": 710655.45,
+        "rmse": 2205972.45,
+        "median_ae": 86032.88,
+        "r2": 0.5576,
+        "mae_log1p": 0.9216,
+        "rmse_log1p": 1.2542,
+        "n_samples": 122
+      },
+      "unseen_post_metrics": {
+        "mae": 144263.36,
+        "rmse": 312629.35,
+        "median_ae": 37459.17,
+        "r2": 0.2252,
+        "mae_log1p": 0.9681,
+        "rmse_log1p": 1.2179,
+        "n_samples": 152
+      }
     },
     "baseline_recent_average": {
       "val": {
@@ -116,34 +139,35 @@
       "status": "executed",
       "provider": "gemini",
       "model": "gemini-3.5-flash-lite",
-      "parse_failures": 7,
+      "parse_failures": 17,
+      "requested_samples": 50,
       "metrics_on_subset": {
-        "mae": 632786.44,
-        "rmse": 1660960.69,
-        "median_ae": 35422.5,
-        "r2": 0.1859,
-        "mae_log1p": 0.6265,
-        "rmse_log1p": 0.7465,
-        "n_samples": 18
+        "mae": 798411.52,
+        "rmse": 2514561.79,
+        "median_ae": 48662.0,
+        "r2": -0.3196,
+        "mae_log1p": 0.953,
+        "rmse_log1p": 1.3212,
+        "n_samples": 33
       },
-      "subset_note": "Evaluated on 18 chronological test posts using gemini-3.5-flash-lite with identical pre-publication features.",
+      "subset_note": "Evaluated on 33/50 random chronological test posts (seed=42) using gemini-3.5-flash-lite JSON mode with identical pre-publication features.",
       "trained_model_metrics_same_subset": {
-        "mae": 1186409.01,
-        "rmse": 4237469.4,
-        "median_ae": 54250.18,
-        "r2": 0.544,
-        "mae_log1p": 0.9862,
-        "rmse_log1p": 1.1886,
-        "n_samples": 18
+        "mae": 419744.56,
+        "rmse": 1687208.91,
+        "median_ae": 47380.12,
+        "r2": 0.4059,
+        "mae_log1p": 0.7327,
+        "rmse_log1p": 0.9426,
+        "n_samples": 33
       },
       "recent_avg_metrics_same_subset": {
-        "mae": 1055299.04,
-        "rmse": 3842372.79,
-        "median_ae": 92359.1,
-        "r2": 0.6251,
-        "mae_log1p": 1.1098,
-        "rmse_log1p": 1.3387,
-        "n_samples": 18
+        "mae": 726726.94,
+        "rmse": 2184990.37,
+        "median_ae": 58699.2,
+        "r2": 0.0037,
+        "mae_log1p": 1.0653,
+        "rmse_log1p": 1.4307,
+        "n_samples": 33
       }
     },
     "top_features": [
@@ -272,9 +296,32 @@
       "calibration_error": -0.033576642335766516,
       "pct_below_lower": 0.12408759124087591,
       "pct_above_upper": 0.10948905109489052,
-      "mean_interval_width": 27668.219222884298,
-      "median_interval_width": 3368.7867249734354,
-      "n_observations": 274
+      "mean_interval_width": 27668.219222884323,
+      "median_interval_width": 3368.7867249734422,
+      "n_observations": 274,
+      "binomial_95_margin": 0.0501
+    },
+    "generalisation": {
+      "seen_creators_count": 23,
+      "unseen_creators_count": 15,
+      "seen_post_metrics": {
+        "mae": 13803.65,
+        "rmse": 47874.78,
+        "median_ae": 2464.24,
+        "r2": 0.3645,
+        "mae_log1p": 0.9731,
+        "rmse_log1p": 1.3511,
+        "n_samples": 122
+      },
+      "unseen_post_metrics": {
+        "mae": 2104.35,
+        "rmse": 4770.03,
+        "median_ae": 419.48,
+        "r2": 0.401,
+        "mae_log1p": 1.0352,
+        "rmse_log1p": 1.3734,
+        "n_samples": 152
+      }
     },
     "baseline_recent_average": {
       "val": {

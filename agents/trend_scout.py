@@ -111,11 +111,19 @@ class TrendScoutAgent:
 
         # Collect raw momentum metrics per category before normalising 0–100.
         raw_stats: list[dict[str, Any]] = []
-        # Exclude very recent immature uploads (< 3 days old) when enough mature data exists,
-        # preventing newly published videos from creating artificial downward trend bias.
+        # Exclude very recent immature uploads (< 3 days old) ONLY when the dataset ends near
+        # collection time (i.e. contains un-aged uploads). Avoids double-filtering already-mature
+        # datasets produced by `utils/privacy.py` (MIN_AGE_DAYS=30).
         end_date = df["post_date"].max()
-        mature_df = df[(end_date - df["post_date"]).dt.total_seconds() >= 3 * 86400]
-        analysis_df = mature_df if len(mature_df) >= 0.5 * len(df) else df
+        now_utc = pd.Timestamp.now(tz="UTC")
+        has_recent_uploads = (now_utc - end_date).total_seconds() < 14 * 86400
+        if has_recent_uploads:
+            mature_df = df[(end_date - df["post_date"]).dt.total_seconds() >= 3 * 86400]
+            analysis_df = mature_df if len(mature_df) >= 0.5 * len(df) else df
+            maturity_label = "excluding <3d uploads"
+        else:
+            analysis_df = df
+            maturity_label = "pre-filtered mature posts"
         analysis_end = analysis_df["post_date"].max()
         recent_start = analysis_end - pd.Timedelta(weeks=self.recent_weeks)
         prior_start = recent_start - pd.Timedelta(weeks=self.prior_weeks)
@@ -160,7 +168,7 @@ class TrendScoutAgent:
                     rec_er = float(recent_df["engagement_rate"].mean())
                     window_note = (
                         f"within-creator median over last {self.recent_weeks}w vs prior "
-                        f"{self.prior_weeks}w ({same_store_n} active creators, excluding <3d uploads)"
+                        f"{self.prior_weeks}w ({same_store_n} active creators, {maturity_label})"
                     )
                 else:
                     views_growth = _safe_pct_change(
@@ -172,7 +180,7 @@ class TrendScoutAgent:
                     rec_er = float(recent_df["engagement_rate"].mean())
                     window_note = (
                         f"pooled last {self.recent_weeks}w vs prior {self.prior_weeks}w "
-                        "(excluding <3d uploads)"
+                        f"({maturity_label})"
                     )
             else:
                 mid = max(len(weekly) // 2, 1)

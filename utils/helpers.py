@@ -127,6 +127,8 @@ def run_full_campaign_pipeline(
     max_posts_per_creator: int = 3,
     max_budget_share: float = 0.35,
     min_distinct_creators: int = 3,
+    risk_aversion_lambda: float = 0.0,
+    sponsored_adjustment: float = 1.0,
 ) -> dict[str, Any]:
     """Execute Trend Scout + Influencer Intel + Campaign Auditor + Conflict Resolver + MILP Optimiser."""
     using_default_bundle = unified_df is None and features_df is None and prices_df is None
@@ -165,6 +167,8 @@ def run_full_campaign_pipeline(
             max_posts_per_creator=max_posts_per_creator,
             max_budget_share_per_creator=max_budget_share,
             min_distinct_creators=min_distinct_creators,
+            risk_aversion_lambda=risk_aversion_lambda,
+            sponsored_adjustment=sponsored_adjustment,
             risk_tolerance=brief.risk_tolerance,
         ),
     )

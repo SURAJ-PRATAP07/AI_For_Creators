@@ -1,7 +1,7 @@
-# Core Data & Science (target Python 3.11 on Streamlit Cloud)
+# Core Data & Science (wheel-friendly on Python 3.10–3.14)
 pandas>=2.0.0,<3.0.0
-numpy>=1.26.0,<2.0.0
-pyarrow>=14.0.0,<21.0.0
+numpy>=1.26.0
+pyarrow>=18.0.0
 joblib>=1.3.0
 
 # Machine Learning & Forecasting
